@@ -4,8 +4,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
 <style>
-/* Layout: an engineering notebook. Dot-grid stage on the left, step notes on the right,
-   one cobalt "signal" color for whatever is moving right now. */
+/* Layout: a video frame. A dot-grid stage with a moving camera, subtitles at the bottom, a chapter
+   title top-left, and a scrubbable chapter timeline under it. One cobalt "signal" color for motion. */
 :root {
   --bg: #f3f4f7;
   --surface: #ffffff;
@@ -17,204 +17,211 @@
   --node: #ffffff;
   --node-stroke: #7d879a;
   --group: rgba(120, 134, 160, 0.07);
-  --group-stroke: #c3cad6;
+  --group-stroke: #c9cfda;
   --signal: #2f5bea;
-  --signal-soft: rgba(47, 91, 234, 0.32);
+  --signal-soft: rgba(47, 91, 234, 0.30);
+  --signal-glow: rgba(47, 91, 234, 0.22);
   --signal-fill: #eaf0ff;
   --on-signal: #ffffff;
   --code-bg: #f6f7fa;
-  --code-hl: rgba(47, 91, 234, 0.10);
+  --code-hl: rgba(47, 91, 234, 0.12);
+  --chg: rgba(214, 130, 20, 0.18);
+  --chg-edge: #d68214;
+  --shadow: rgba(24, 32, 46, 0.18);
   --k-keyword: #8a3ffc; --k-string: #0f7b5f; --k-number: #b5530b; --k-comment: #8590a2; --k-title: #1f4fd1; --k-attr: #a02c6d;
   --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --radius: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e1218; --surface: #151a23; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
+    --bg: #0e1218; --surface: #161b24; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
     --line: #4a5466; --node: #1a202b; --node-stroke: #5d687c; --group: rgba(140, 160, 200, 0.05); --group-stroke: #343d4c;
-    --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.34); --signal-fill: #1c2747; --on-signal: #0e1218;
-    --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.14);
+    --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.32); --signal-glow: rgba(125, 155, 255, 0.25); --signal-fill: #1c2747; --on-signal: #0e1218;
+    --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.16); --chg: rgba(240, 163, 80, 0.18); --chg-edge: #f0a350; --shadow: rgba(0, 0, 0, 0.5);
     --k-keyword: #c49bff; --k-string: #5fd3a8; --k-number: #f0a36a; --k-comment: #6f7a8d; --k-title: #8fb0ff; --k-attr: #f28dc0;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0e1218; --surface: #151a23; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
+  --bg: #0e1218; --surface: #161b24; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
   --line: #4a5466; --node: #1a202b; --node-stroke: #5d687c; --group: rgba(140, 160, 200, 0.05); --group-stroke: #343d4c;
-  --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.34); --signal-fill: #1c2747; --on-signal: #0e1218;
-  --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.14);
+  --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.32); --signal-glow: rgba(125, 155, 255, 0.25); --signal-fill: #1c2747; --on-signal: #0e1218;
+  --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.16); --chg: rgba(240, 163, 80, 0.18); --chg-edge: #f0a350; --shadow: rgba(0, 0, 0, 0.5);
   --k-keyword: #c49bff; --k-string: #5fd3a8; --k-number: #f0a36a; --k-comment: #6f7a8d; --k-title: #8fb0ff; --k-attr: #f28dc0;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
-.app { max-width: 1440px; margin: 0 auto; padding-block: 20px 28px;
+.app { max-width: 1280px; margin: 0 auto; padding-block: 18px 28px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: grid; gap: 16px; }
-
-.top { display: grid; gap: 4px; }
+  display: grid; gap: 14px; }
+.top { display: grid; gap: 2px; }
 .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -0.005em; }
-.summary { margin: 0; color: var(--muted); max-width: 72ch; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.summary { margin: 0; color: var(--muted); max-width: 80ch; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); border: 1px solid var(--group-stroke); padding: 0 4px; border-radius: 4px; }
 
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
-@media (max-width: 920px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+/* stage */
+.player { display: grid; gap: 10px; min-width: 0; }
+.stage { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; max-height: 80vh; min-height: 300px;
+  border: 1px solid var(--group-stroke); border-radius: 14px; background-color: var(--stage);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 20px 20px; }
+@media (max-width: 640px) { .stage { aspect-ratio: 4 / 5; } }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.wires { position: absolute; left: 0; top: 0; overflow: visible; }
+.cards { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.loading, .error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 12px var(--font-mono); padding: 16px; white-space: pre-wrap; }
+.error { place-items: start; color: var(--ink); overflow: auto; }
 
-.stagecol { display: grid; gap: 10px; min-width: 0; }
-.stage { position: relative; background-color: var(--stage); border: 1px solid var(--group-stroke); border-radius: var(--radius);
-  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 18px 18px;
-  overflow-x: auto; min-height: 240px; display: flex; padding: 12px; }
-.stage > * { margin: auto; }
-.stage svg { display: block; flex: none; width: 100%; height: auto; max-height: 72vh; overflow: visible; }
-.stage .loading { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
-.error { white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--group-stroke); border-radius: 8px; padding: 12px; margin: 0; }
+.intro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; pointer-events: none; }
+.intro .k { font: 500 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); }
+.intro .t { font: 600 clamp(28px, 5vw, 54px)/1.05 var(--font-display); text-wrap: balance; }
+.intro .s { color: var(--muted); max-width: 52ch; margin: 0 auto; font-size: 15px; }
 
-/* transport */
-.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.btns { display: flex; gap: 4px; }
-.btn { appearance: none; border: 1px solid var(--group-stroke); background: var(--surface); color: var(--ink); border-radius: 8px;
-  height: 36px; min-width: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font: 500 13px var(--font-ui); cursor: pointer; }
-.btn:hover { border-color: var(--node-stroke); }
-.btn:focus-visible, .tick:focus-visible, .steplist button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); min-width: 84px; }
-.btn svg { width: 16px; height: 16px; }
-.speed { display: flex; border: 1px solid var(--group-stroke); border-radius: 8px; overflow: hidden; background: var(--surface); }
-.speed button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px var(--font-mono); padding: 0 10px; height: 34px; cursor: pointer; }
-.speed button[aria-pressed="true"] { background: var(--signal-fill); color: var(--signal); }
-.ticks { flex: 1 1 200px; display: flex; gap: 3px; min-width: 160px; }
-.tick { appearance: none; border: 0; padding: 0; flex: 1; height: 8px; border-radius: 4px; background: var(--group-stroke); cursor: pointer; }
-.tick.done { background: var(--signal-soft); }
-.tick.now { background: var(--signal); }
-.counter { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.thirds { position: absolute; left: 14px; top: 12px; display: grid; pointer-events: none; max-width: calc(100% - 28px); }
+.third { grid-area: 1 / 1; justify-self: start; display: flex; align-items: baseline; gap: 10px; background: var(--surface); border: 1px solid var(--group-stroke);
+  border-radius: 8px; padding: 5px 12px; box-shadow: 0 6px 18px -10px var(--shadow); }
+.third .k { font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal); white-space: nowrap; }
+.third .t { font: 600 15px/1.3 var(--font-display); }
+.subs { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(780px, calc(100% - 28px)); display: grid; pointer-events: none; }
+.heads { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; transition: opacity .3s; }
+.head { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 11.5px var(--font-ui); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--node-stroke); border-radius: 6px; padding: 2px 8px; box-shadow: 0 4px 12px -8px var(--shadow); transition: opacity .3s; }
+.sub { grid-area: 1 / 1; align-self: end; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--group-stroke); border-radius: 10px; padding: 10px 16px; font-size: 16px; line-height: 1.5; text-align: center; box-shadow: 0 8px 24px -14px var(--shadow); }
+.continue { position: absolute; top: 12px; right: 14px; appearance: none; border: 0; border-radius: 999px; background: var(--signal); color: var(--on-signal);
+  font: 500 13px var(--font-ui); padding: 7px 14px; cursor: pointer; box-shadow: 0 6px 18px -8px var(--signal); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .sub { font-size: 14px; padding: 8px 12px; }
+  .third .t { font-size: 13px; }
+  .continue { top: auto; bottom: 10px; right: 10px; }
+}
 
-/* panel */
-.panel { background: var(--surface); border: 1px solid var(--group-stroke); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; min-width: 0; }
-.stepnum { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal); }
-.panel h2 { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.2; margin: 2px 0 0; text-wrap: balance; }
-.caption { margin: 0; font-size: 15px; line-height: 1.6; }
-.caption code, .steplist code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); border: 1px solid var(--group-stroke); padding: 0 4px; border-radius: 4px; }
-.box { border: 1px solid var(--group-stroke); border-radius: 8px; overflow: hidden; min-width: 0; background: var(--code-bg); }
-.boxhead { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; font: 500 11px var(--font-mono); color: var(--muted); border-bottom: 1px solid var(--group-stroke); background: var(--surface); }
-.boxhead .file { color: var(--ink); overflow-wrap: anywhere; }
-.box pre { margin: 0; padding: 8px 0; overflow-x: auto; font: 12.5px/1.6 var(--font-mono); }
-.cl { display: flex; padding-right: 12px; min-width: max-content; }
-.cl .no { width: 44px; flex: none; text-align: right; padding-right: 12px; color: var(--k-comment); user-select: none; font-variant-numeric: tabular-nums; }
-.cl.hl { background: var(--code-hl); box-shadow: inset 3px 0 0 var(--signal); }
-.cl.hl .no { color: var(--signal); }
-.data pre { padding: 10px 12px; }
-.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--k-keyword); }
-.hljs-string, .hljs-regexp, .hljs-template-tag, .j-str { color: var(--k-string); }
+/* svg */
+.g-group rect { fill: var(--group); stroke: var(--group-stroke); stroke-dasharray: 4 4; }
+.g-group text { fill: var(--muted); font: 600 10.5px var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; }
+.edge .base { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.edge.dashed .base { stroke-dasharray: 5 4; }
+.edge .head { fill: var(--line); }
+.edge .elabel { fill: var(--muted); font: 11px var(--font-mono); }
+.trail { fill: none; stroke: var(--signal); stroke-width: 3.2; stroke-linecap: round; transition: stroke .5s, stroke-width .5s; }
+.trail.old { stroke: var(--signal-soft); stroke-width: 2.4; }
+.connector { fill: none; stroke: var(--signal); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.node .shape { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1.4; transition: fill .4s, stroke .4s; }
+.node.external .shape { stroke-dasharray: 5 4; }
+.node .deco { fill: none; stroke: var(--node-stroke); stroke-width: 1.2; transition: stroke .4s; }
+.node .dots { fill: var(--node-stroke); }
+.node .label { fill: var(--ink); font: 600 13.5px var(--font-ui); }
+.node .sub { fill: var(--muted); font: 11px var(--font-mono); }
+.node { transition: opacity .45s; }
+.node.dim { opacity: 0.35; }
+.node.on .shape { fill: var(--signal-fill); stroke: var(--signal); stroke-width: 2; }
+.node.on .deco { stroke: var(--signal); }
+.node.on .dots { fill: var(--signal); }
+.ring { fill: none; stroke: var(--signal); stroke-width: 2.5; }
+.lifeline { stroke: var(--group-stroke); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.msg .mline { fill: none; stroke: var(--node-stroke); stroke-width: 1.6; transition: stroke .4s; }
+.msg .head { fill: var(--node-stroke); transition: fill .4s; }
+.msg text { fill: var(--muted); font: 11.5px var(--font-mono); transition: fill .4s; }
+.msg.now .mline { stroke: var(--signal); stroke-width: 2.6; }
+.msg.now .head { fill: var(--signal); }
+.msg.now text { fill: var(--signal); font-weight: 500; }
+
+/* html in world */
+.tok { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--signal);
+  box-shadow: 0 0 0 6px var(--signal-glow), 0 0 18px 2px var(--signal-glow); }
+.pill { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 11px/18px var(--font-mono); background: var(--signal); color: var(--on-signal);
+  padding: 1px 9px; border-radius: 999px; box-shadow: 0 4px 12px -6px var(--signal); }
+.card { position: absolute; left: 0; top: 0; background: var(--surface); border: 1px solid var(--group-stroke); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 14px 34px -16px var(--shadow), 0 2px 6px -3px var(--shadow); }
+.card.data { width: max-content; max-width: 340px; border-color: var(--signal-soft); }
+.card.code { width: max-content; max-width: 540px; }
+.chead { display: flex; justify-content: space-between; gap: 14px; font: 500 11px var(--font-mono); padding: 5px 10px; border-bottom: 1px solid var(--group-stroke); background: var(--code-bg); color: var(--muted); }
+.chead .f { color: var(--ink); }
+.card.data .chead { background: var(--signal-fill); color: var(--signal); }
+.cbody { padding: 6px 0; font: 12px/1.6 var(--font-mono); }
+.ln { position: relative; display: flex; padding-right: 12px; }
+.ln .bar { position: absolute; inset: 0; background: var(--code-hl); box-shadow: inset 3px 0 0 var(--signal); transform-origin: 0 50%; }
+.ln.chg .bar { background: var(--chg); box-shadow: inset 3px 0 0 var(--chg-edge); }
+.ln .no { position: relative; width: 40px; flex: none; text-align: right; padding-right: 12px; color: var(--k-comment); user-select: none; font-variant-numeric: tabular-nums; }
+.ln .tx { position: relative; white-space: pre-wrap; word-break: break-word; min-width: 0; }
+.card.data .ln { padding-left: 12px; }
+.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--k-keyword); }
+.hljs-string, .hljs-regexp, .j-str { color: var(--k-string); }
 .hljs-number, .j-num, .j-lit { color: var(--k-number); }
 .hljs-comment, .hljs-meta { color: var(--k-comment); font-style: italic; }
 .hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--k-title); }
 .hljs-attr, .hljs-property, .hljs-attribute, .j-key { color: var(--k-attr); }
-.hljs-type, .hljs-params { color: var(--ink); }
 
-.steplist { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--group-stroke); display: grid; gap: 2px; counter-reset: s; }
-.steplist button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 13px/1.35 var(--font-ui); text-align: left;
-  width: 100%; padding: 5px 8px; border-radius: 6px; cursor: pointer; display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
-.steplist button:hover { background: var(--code-bg); }
-.steplist .n { font: 500 11px/1.8 var(--font-mono); font-variant-numeric: tabular-nums; }
-.steplist li.now button { color: var(--ink); background: var(--signal-fill); font-weight: 500; }
-.steplist li.now .n { color: var(--signal); }
+/* controls */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.btns { display: flex; gap: 4px; }
+.btn { appearance: none; border: 1px solid var(--group-stroke); background: var(--surface); color: var(--ink); border-radius: 8px; height: 36px; min-width: 36px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 13px var(--font-ui); cursor: pointer; }
+.btn:hover { border-color: var(--node-stroke); }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); min-width: 88px; }
+.btn svg { width: 16px; height: 16px; }
+.btn:focus-visible, .speed button:focus-visible, .chapters button:focus-visible, .continue:focus-visible, .scrub input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.scrub { position: relative; flex: 1 1 260px; min-width: 180px; height: 30px; display: flex; align-items: center; }
+.scrub input { width: 100%; margin: 0; accent-color: var(--signal); cursor: pointer; }
+.marks { position: absolute; left: 8px; right: 8px; top: 0; height: 6px; pointer-events: none; }
+.mark { position: absolute; top: 0; width: 2px; height: 6px; border-radius: 1px; background: var(--node-stroke); transform: translateX(-1px); }
+.time { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.speed { display: flex; border: 1px solid var(--group-stroke); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.speed button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px var(--font-mono); padding: 0 10px; height: 34px; cursor: pointer; }
+.speed button[aria-pressed="true"] { background: var(--signal-fill); color: var(--signal); }
+.ap { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.ap input { accent-color: var(--signal); }
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
+.chapters button { appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted); font: 13px/1.35 var(--font-ui); text-align: left;
+  width: 100%; padding: 6px 8px; border-radius: 8px; cursor: pointer; display: grid; grid-template-columns: 26px 1fr; gap: 4px; }
+.chapters button:hover { background: var(--surface); border-color: var(--group-stroke); }
+.chapters .n { font: 500 11px/1.8 var(--font-mono); font-variant-numeric: tabular-nums; }
+.chapters li.now button { color: var(--ink); background: var(--signal-fill); font-weight: 500; }
+.chapters li.now .n { color: var(--signal); }
 .keys { font: 11px var(--font-mono); color: var(--muted); margin: 0; }
 .keys kbd { font: inherit; border: 1px solid var(--group-stroke); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
-
-/* svg diagram */
-.g-group rect { fill: var(--group); stroke: var(--group-stroke); stroke-dasharray: 4 4; }
-.g-group text { fill: var(--muted); font: 600 10.5px var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; }
-.edge path.base { fill: none; stroke: var(--line); stroke-width: 1.5; transition: stroke .3s, opacity .3s; }
-.edge.dashed path.base { stroke-dasharray: 5 4; }
-.edge .head { fill: var(--line); transition: fill .3s; }
-.edge .elabel { fill: var(--muted); font: 11px var(--font-mono); }
-.edge.visited path.base { stroke: var(--signal-soft); stroke-width: 2; }
-.edge.visited .head { fill: var(--signal-soft); }
-.edge.active path.base { stroke: var(--signal-soft); }
-.trail { fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: round; }
-.trail.reply { stroke-dasharray: 6 5; }
-.node .shape { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1.4; transition: fill .3s, stroke .3s, opacity .3s; }
-.node.external .shape { stroke-dasharray: 5 4; }
-.node .deco { fill: none; stroke: var(--node-stroke); stroke-width: 1.2; transition: stroke .3s; }
-.node .dots { fill: var(--node-stroke); }
-.node .label { fill: var(--ink); font: 600 13.5px var(--font-ui); }
-.node .sub { fill: var(--muted); font: 11px var(--font-mono); }
-.node { transition: opacity .35s; }
-.node.dim { opacity: 0.42; }
-.node.on .shape { fill: var(--signal-fill); stroke: var(--signal); stroke-width: 2; }
-.node.on .deco { stroke: var(--signal); }
-.node.on .dots { fill: var(--signal); }
-.node.hit .shape { animation: hit .6s ease-out; }
-@keyframes hit { 0% { stroke-width: 2; } 35% { stroke-width: 6; } 100% { stroke-width: 2; } }
-.token .halo { fill: var(--signal); opacity: 0.22; }
-.token .core { fill: var(--signal); stroke: var(--surface); stroke-width: 2; }
-.pill rect { fill: var(--signal); }
-.pill text { fill: var(--on-signal); font: 500 11px var(--font-mono); }
-.pill.rest rect { fill: var(--surface); stroke: var(--signal); stroke-width: 1.2; }
-.pill.rest text { fill: var(--signal); }
-.lifeline { stroke: var(--group-stroke); stroke-width: 1.5; stroke-dasharray: 3 5; }
-.msg path { fill: none; stroke: var(--line); stroke-width: 1.5; }
-.msg.reply path { stroke-dasharray: 6 5; }
-.msg .head { fill: var(--line); }
-.msg text { fill: var(--muted); font: 11.5px var(--font-mono); }
-.msg.past path { stroke: var(--node-stroke); }
-.msg.past .head { fill: var(--node-stroke); }
-.msg.now path { stroke: var(--signal); stroke-width: 2.4; }
-.msg.now .head { fill: var(--signal); }
-.msg.now text { fill: var(--signal); font-weight: 500; }
-.msg.future { display: none; }
-.msg .rowmark { fill: var(--signal); opacity: 0; }
-.msg.now .rowmark { opacity: 0.07; }
-@media (prefers-reduced-motion: reduce) { .node, .shape, path.base { transition: none !important; } .node.hit .shape { animation: none; } }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/elkjs/0.9.3/elk.bundled.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
 <div class="app">
   <header class="top">
-    <div class="eyebrow" id="eyebrow">Animated diagram</div>
+    <div class="eyebrow" id="eyebrow">Explainer</div>
     <h1 id="title"></h1>
     <p class="summary" id="summary"></p>
   </header>
-  <div class="workspace">
-    <div class="stagecol">
-      <section class="stage" id="stage" aria-label="Diagram"><div class="loading">Laying out diagram…</div></section>
-      <nav class="transport" aria-label="Playback">
-        <div class="btns">
-          <button class="btn" id="prev" aria-label="Previous step" title="Previous step (←)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3 5 8l5.5 5V3z"/></svg></button>
-          <button class="btn primary" id="play" aria-label="Play all steps" title="Play / pause (Space)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11L13 8z"/></svg><span>Play</span></button>
-          <button class="btn" id="next" aria-label="Next step" title="Next step (→)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3 11 8l-5.5 5V3z"/></svg></button>
-          <button class="btn" id="replay" aria-label="Replay this step" title="Replay step (R)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5v3h3" stroke-linejoin="round"/></svg></button>
-        </div>
-        <div class="speed" role="group" aria-label="Speed">
-          <button data-speed="0.5" aria-pressed="false">0.5×</button>
-          <button data-speed="1" aria-pressed="true">1×</button>
-          <button data-speed="2" aria-pressed="false">2×</button>
-        </div>
-        <div class="ticks" id="ticks"></div>
-        <span class="counter" id="counter"></span>
-      </nav>
+  <div class="player">
+    <div class="stage" id="stage">
+      <div class="world" id="world"></div>
+      <div class="intro" id="intro"><div class="k" id="introK"></div><div class="t" id="introT"></div><div class="s" id="introS"></div></div>
+      <div class="heads" id="heads" hidden></div>
+      <div class="thirds" id="thirds"></div>
+      <div class="subs" id="subs"></div>
+      <button class="continue" id="continue" hidden></button>
+      <div class="loading" id="loading">Laying out diagram…</div>
     </div>
-    <aside class="panel" aria-live="polite">
-      <div>
-        <div class="stepnum" id="stepnum"></div>
-        <h2 id="steptitle"></h2>
+    <div class="controls">
+      <div class="btns">
+        <button class="btn" id="prev" aria-label="Previous step" title="Previous step (←)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3 5 8l5.5 5V3z"/></svg></button>
+        <button class="btn primary" id="play" aria-label="Play"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11L13 8z"/></svg><span>Play</span></button>
+        <button class="btn" id="next" aria-label="Next step" title="Next step (→)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3 11 8l-5.5 5V3z"/></svg></button>
       </div>
-      <p class="caption" id="caption"></p>
-      <div class="box code" id="codebox" hidden>
-        <div class="boxhead"><span class="file" id="codefile"></span><span id="codelang"></span></div>
-        <pre id="code"></pre>
+      <div class="scrub"><input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Timeline"><div class="marks" id="marks"></div></div>
+      <span class="time" id="time">0:00 / 0:00</span>
+      <div class="speed" role="group" aria-label="Speed">
+        <button data-speed="0.5" aria-pressed="false">0.5×</button>
+        <button data-speed="1" aria-pressed="true">1×</button>
+        <button data-speed="1.5" aria-pressed="false">1.5×</button>
       </div>
-      <div class="box data" id="databox" hidden>
-        <div class="boxhead"><span class="file" id="datalabel"></span><span>payload</span></div>
-        <pre id="data"></pre>
-      </div>
-      <ol class="steplist" id="steplist"></ol>
-      <p class="keys"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play · <kbd>R</kbd> replay</p>
-    </aside>
+      <label class="ap"><input type="checkbox" id="autopause" checked> Pause after each step</label>
+    </div>
+    <ol class="chapters" id="chapters"></ol>
+    <p class="keys"><kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> previous / next step · drag the timeline to scrub</p>
   </div>
 </div>
 
@@ -227,22 +234,31 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
   var $ = function (id) { return document.getElementById(id); };
-  var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var S, L, svg, layers = {}, current = 0, runId = 0, playing = false, speed = 1, dwellTimer = null;
+  var S, G, tl = null, CH = [], recap = null, speed = 1, autopause = true, lastT = 0, stateIdx = null;
+  var world, svg, layer = {}, cards;
 
+  // ---------- helpers ----------
   function el(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
     for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
     if (parent) parent.appendChild(e);
     return e;
   }
+  function div(cls, parent, html) {
+    var d = document.createElement("div"); d.className = cls;
+    if (html != null) d.innerHTML = html;
+    if (parent) parent.appendChild(d);
+    return d;
+  }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function inline(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>"); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var ctx = document.createElement("canvas").getContext("2d");
   function tw(text, font) { ctx.font = font; return ctx.measureText(text).width; }
-  var F_LABEL = "600 13.5px 'IBM Plex Sans', system-ui, sans-serif", F_SUB = "11px 'IBM Plex Mono', monospace", F_PILL = "500 11px 'IBM Plex Mono', monospace", F_MSG = "11.5px 'IBM Plex Mono', monospace";
+  var F_LABEL = "600 13.5px 'IBM Plex Sans', system-ui, sans-serif", F_SUB = "11px 'IBM Plex Mono', monospace", F_MSG = "11.5px 'IBM Plex Mono', monospace";
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  // ---------- node geometry ----------
+  // ---------- nodes ----------
   function nodeSize(n) {
     var extra = n.kind === "actor" ? 22 : n.kind === "queue" ? 18 : n.kind === "data" ? 10 : 0;
     var w = Math.max(tw(n.label, F_LABEL), n.sub ? tw(n.sub, F_SUB) : 0) + 32 + extra;
@@ -252,7 +268,7 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
     return { w: Math.max(110, Math.ceil(w)), h: h };
   }
   function drawNode(n, b, parent) {
-    var g = el("g", { "class": "node " + n.kind, "data-id": n.id }, parent);
+    var g = el("g", { "class": "node " + n.kind }, parent);
     var x = b.x, y = b.y, w = b.w, h = b.h, top = 0, padL = 0;
     if (n.kind === "store") {
       var ry = 7;
@@ -278,9 +294,7 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
         el("path", { "class": "deco", d: "M" + x + "," + (y + 18) + " h" + w }, g);
         top = 18;
       }
-      if (n.kind === "queue") {
-        for (var j = 0; j < 3; j++) el("path", { "class": "deco", d: "M" + (x + w - 8 - j * 5) + "," + (y + 9) + " v" + (h - 18) }, g);
-      }
+      if (n.kind === "queue") for (var j = 0; j < 3; j++) el("path", { "class": "deco", d: "M" + (x + w - 8 - j * 5) + "," + (y + 9) + " v" + (h - 18) }, g);
     }
     var cxText = x + padL + (w - padL - (n.kind === "queue" ? 18 : 0)) / 2, midY = y + top + (h - top) / 2;
     var lab = el("text", { "class": "label", x: cxText, y: n.sub ? midY - 3 : midY + 4.5, "text-anchor": "middle" }, g);
@@ -288,52 +302,48 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
     if (n.sub) { var s = el("text", { "class": "sub", x: cxText, y: midY + 13, "text-anchor": "middle" }, g); s.textContent = n.sub; }
     return g;
   }
-
   function roundedPath(pts, r) {
     var d = "M" + pts[0].x + "," + pts[0].y;
     for (var i = 1; i < pts.length - 1; i++) {
       var p = pts[i], a = pts[i - 1], b = pts[i + 1];
       var d1 = Math.hypot(p.x - a.x, p.y - a.y), d2 = Math.hypot(b.x - p.x, b.y - p.y), rr = Math.min(r, d1 / 2, d2 / 2);
-      var p1 = { x: p.x + (a.x - p.x) / d1 * rr, y: p.y + (a.y - p.y) / d1 * rr }, p2 = { x: p.x + (b.x - p.x) / d2 * rr, y: p.y + (b.y - p.y) / d2 * rr };
-      d += " L" + p1.x + "," + p1.y + " Q" + p.x + "," + p.y + " " + p2.x + "," + p2.y;
+      if (!d1 || !d2) continue;
+      d += " L" + (p.x + (a.x - p.x) / d1 * rr) + "," + (p.y + (a.y - p.y) / d1 * rr) + " Q" + p.x + "," + p.y + " " + (p.x + (b.x - p.x) / d2 * rr) + "," + (p.y + (b.y - p.y) / d2 * rr);
     }
     var last = pts[pts.length - 1];
     return d + " L" + last.x + "," + last.y;
   }
   function arrowHead(tip, from, cls, parent) {
     var ang = Math.atan2(tip.y - from.y, tip.x - from.x), s = 8;
-    var p = function (a, r) { return (tip.x + Math.cos(a) * r) + "," + (tip.y + Math.sin(a) * r); };
-    return el("path", { "class": cls || "head", d: "M" + tip.x + "," + tip.y + " L" + p(ang + Math.PI - 0.42, s) + " L" + p(ang + Math.PI + 0.42, s) + " z" }, parent);
+    var p = function (a) { return (tip.x + Math.cos(a) * s) + "," + (tip.y + Math.sin(a) * s); };
+    return el("path", { "class": cls, d: "M" + tip.x + "," + tip.y + " L" + p(ang + Math.PI - 0.42) + " L" + p(ang + Math.PI + 0.42) + " z" }, parent);
   }
 
-  // ---------- graph layout (ELK) ----------
+  // ---------- layout ----------
   function layoutGraph() {
     var sizes = {};
     S.nodes.forEach(function (n) { sizes[n.id] = nodeSize(n); });
-    var leaf = function (n) { return { id: n.id, width: sizes[n.id].w, height: sizes[n.id].h }; };
+    var leaf = function (id) { return { id: id, width: sizes[id].w, height: sizes[id].h }; };
     var children = [];
     S.groups.forEach(function (g) {
-      children.push({ id: "group:" + g.id, layoutOptions: { "elk.padding": "[top=34,left=16,bottom=16,right=16]" },
-        children: g.members.map(function (id) { return leaf(S.nodes.find(function (n) { return n.id === id; })); }) });
+      children.push({ id: "group:" + g.id, layoutOptions: { "elk.padding": "[top=34,left=18,bottom=18,right=18]" }, children: g.members.map(leaf) });
     });
-    S.nodes.forEach(function (n) { if (!S.inGroup[n.id]) children.push(leaf(n)); });
+    S.nodes.forEach(function (n) { if (!S.inGroup[n.id]) children.push(leaf(n.id)); });
     var edges = S.edges.map(function (e, i) {
-      return { id: "e" + i, sources: [e.from], targets: [e.to],
-        labels: e.label ? [{ text: e.label, width: Math.ceil(tw(e.label, F_SUB)) + 8, height: 16 }] : [] };
+      return { id: "e" + i, sources: [e.from], targets: [e.to], labels: e.label ? [{ text: e.label, width: Math.ceil(tw(e.label, F_SUB)) + 8, height: 16 }] : [] };
     });
     var graph = { id: "root", children: children, edges: edges, layoutOptions: {
-      "elk.algorithm": "layered", "elk.direction": S.direction, "elk.edgeRouting": "ORTHOGONAL",
-      "elk.hierarchyHandling": "INCLUDE_CHILDREN", "elk.layered.spacing.nodeNodeBetweenLayers": "64",
-      "elk.spacing.nodeNode": "34", "elk.layered.spacing.edgeNodeBetweenLayers": "22", "elk.spacing.edgeEdge": "14",
-      "elk.spacing.edgeLabel": "4", "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX", "elk.padding": "[top=8,left=8,bottom=8,right=8]"
+      "elk.algorithm": "layered", "elk.direction": S.direction, "elk.edgeRouting": "ORTHOGONAL", "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "80", "elk.spacing.nodeNode": "44", "elk.layered.spacing.edgeNodeBetweenLayers": "24",
+      "elk.spacing.edgeEdge": "14", "elk.spacing.edgeLabel": "4", "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX", "elk.padding": "[top=10,left=10,bottom=10,right=10]"
     } };
     return new ELK().layout(graph).then(function (res) {
-      var abs = {}, boxes = {}, groups = [];
+      var abs = {}, boxes = {}, groups = {};
       (function walk(node, ox, oy) {
         abs[node.id] = { x: ox, y: oy };
         (node.children || []).forEach(function (c) {
           var x = ox + c.x, y = oy + c.y;
-          if (c.id.indexOf("group:") === 0) groups.push({ id: c.id.slice(6), x: x, y: y, w: c.width, h: c.height });
+          if (c.id.indexOf("group:") === 0) groups[c.id.slice(6)] = { x: x, y: y, w: c.width, h: c.height };
           else boxes[c.id] = { x: x, y: y, w: c.width, h: c.height };
           walk(c, x, y);
         });
@@ -341,217 +351,81 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
       var paths = res.edges.map(function (e) {
         var off = abs[e.container || "root"] || { x: 0, y: 0 }, sec = e.sections[0];
         var pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]).map(function (p) { return { x: p.x + off.x, y: p.y + off.y }; });
-        var lab = e.labels && e.labels[0] ? { x: e.labels[0].x + off.x, y: e.labels[0].y + off.y, w: e.labels[0].width } : null;
-        return { pts: pts, label: lab };
+        var lab = e.labels && e.labels[0] ? { x: e.labels[0].x + off.x, y: e.labels[0].y + off.y } : null;
+        return { pts: pts, d: roundedPath(pts, 10), label: lab };
       });
       return { boxes: boxes, groups: groups, paths: paths, w: res.width, h: res.height };
     });
   }
 
-  function renderGraph() {
-    var gl = layers.groups = el("g", {}, svg);
-    L.groups.forEach(function (g) {
-      var meta = S.groups.find(function (x) { return x.id === g.id; });
-      var gg = el("g", { "class": "g-group" }, gl);
-      el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12 }, gg);
-      var t = el("text", { x: g.x + 14, y: g.y + 21 }, gg); t.textContent = meta.label;
-    });
-    var eg = layers.edges = el("g", {}, svg);
-    L.edgeEls = S.edges.map(function (e, i) {
-      var p = L.paths[i], g = el("g", { "class": "edge" + (e.dashed ? " dashed" : "") }, eg);
-      var path = el("path", { "class": "base", d: roundedPath(p.pts, 10) }, g);
-      if (e.directed) arrowHead(p.pts[p.pts.length - 1], p.pts[p.pts.length - 2], "head", g);
-      if (p.label) { var t = el("text", { "class": "elabel", x: p.label.x + 4, y: p.label.y + 12 }, g); t.textContent = e.label; }
-      return { g: g, path: path };
-    });
-    var ng = layers.nodes = el("g", {}, svg);
-    L.nodeEls = {};
-    S.nodes.forEach(function (n) { L.nodeEls[n.id] = drawNode(n, L.boxes[n.id], ng); });
-    layers.fx = el("g", {}, svg);
-  }
-
-  // ---------- sequence layout ----------
   function layoutSequence() {
     var sizes = S.nodes.map(nodeSize), idx = {};
     S.nodes.forEach(function (n, i) { idx[n.id] = i; });
     var msgs = [];
     S.steps.forEach(function (s, si) { s.flows.forEach(function (f, fi) { msgs.push({ step: si, flow: fi, f: f }); }); });
-    var gap = 170;
-    msgs.forEach(function (m) {
-      var span = Math.abs(idx[m.f.to] - idx[m.f.from]) || 1;
-      gap = Math.max(gap, (tw(m.f.label, F_MSG) + 40) / span);
-    });
+    var gap = 190;
+    msgs.forEach(function (m) { gap = Math.max(gap, (tw(m.f.label, F_MSG) + 44) / (Math.abs(idx[m.f.to] - idx[m.f.from]) || 1)); });
     var colW = Math.max.apply(null, sizes.map(function (s) { return s.w; }));
-    var step = Math.max(colW + 24, gap), headH = Math.max.apply(null, sizes.map(function (s) { return s.h; }));
+    var step = Math.max(colW + 30, gap), headH = Math.max.apply(null, sizes.map(function (s) { return s.h; }));
     var xs = S.nodes.map(function (n, i) { return colW / 2 + i * step; });
-    var y = headH + 34;
+    var boxes = {};
+    S.nodes.forEach(function (n, i) { boxes[n.id] = { x: xs[i] - sizes[i].w / 2, y: headH - sizes[i].h, w: sizes[i].w, h: sizes[i].h }; });
+    var y = headH + 40;
     msgs.forEach(function (m) {
-      var self = m.f.from === m.f.to;
-      m.y = y + 14; m.self = self; m.x1 = xs[idx[m.f.from]]; m.x2 = xs[idx[m.f.to]];
-      y += self ? 62 : 48;
+      m.self = m.f.from === m.f.to; m.y = y + 14; m.x1 = xs[idx[m.f.from]]; m.x2 = xs[idx[m.f.to]];
+      if (m.self) m.pts = [{ x: m.x1, y: m.y - 6 }, { x: m.x1 + 46, y: m.y - 6 }, { x: m.x1 + 46, y: m.y + 18 }, { x: m.x1 + 3, y: m.y + 18 }];
+      else { var dir = m.x2 > m.x1 ? 1 : -1; m.pts = [{ x: m.x1, y: m.y }, { x: m.x2 - dir * 3, y: m.y }]; }
+      m.d = roundedPath(m.pts, 6);
+      y += m.self ? 64 : 52;
     });
-    return { sizes: sizes, xs: xs, colW: colW, headH: headH, msgs: msgs, w: xs[xs.length - 1] + colW / 2, h: y + 16 };
+    return { boxes: boxes, xs: xs, idx: idx, headH: headH, msgs: msgs, w: xs[xs.length - 1] + colW / 2, h: y + 20 };
   }
 
-  function msgPathPts(m) {
-    if (m.self) return [{ x: m.x1, y: m.y - 6 }, { x: m.x1 + 46, y: m.y - 6 }, { x: m.x1 + 46, y: m.y + 18 }, { x: m.x1 + 3, y: m.y + 18 }];
-    var dir = m.x2 > m.x1 ? 1 : -1;
-    return [{ x: m.x1, y: m.y }, { x: m.x2 - dir * 3, y: m.y }];
-  }
-
-  function renderSequence() {
-    var lg = el("g", {}, svg);
-    L.xs.forEach(function (x) { el("path", { "class": "lifeline", d: "M" + x + "," + L.headH + " V" + L.h }, lg); });
-    var mg = layers.msgs = el("g", {}, svg);
-    L.msgs.forEach(function (m) {
-      var g = el("g", { "class": "msg future" + (m.f.reply ? " reply" : "") }, mg);
-      var x0 = Math.min(m.x1, m.x2) - 8, wRow = m.self ? 70 : Math.abs(m.x2 - m.x1) + 16;
-      el("rect", { "class": "rowmark", x: x0, y: m.y - 22, width: wRow, height: m.self ? 50 : 32, rx: 6 }, g);
-      var pts = msgPathPts(m);
-      m.pathEl = el("path", { d: roundedPath(pts, 6) }, g);
-      m.headEl = arrowHead(pts[pts.length - 1], pts[pts.length - 2], "head", g);
-      var t = el("text", { x: m.self ? m.x1 + 54 : (m.x1 + m.x2) / 2, y: m.self ? m.y + 10 : m.y - 7, "text-anchor": m.self ? "start" : "middle" }, g);
-      t.textContent = m.f.label;
-      m.g = g;
-    });
-    var ng = layers.nodes = el("g", {}, svg);
-    L.nodeEls = {};
-    S.nodes.forEach(function (n, i) {
-      var s = L.sizes[i];
-      L.nodeEls[n.id] = drawNode(n, { x: L.xs[i] - s.w / 2, y: L.headH - s.h, w: s.w, h: s.h }, ng);
-    });
-    layers.fx = el("g", {}, svg);
-  }
-
-  // ---------- step state ----------
-  function involved(step) {
-    var set = {};
-    step.focus.forEach(function (id) { set[id] = 1; });
-    step.flows.forEach(function (f) { set[f.from] = 1; set[f.to] = 1; });
-    return set;
-  }
-  function applyStatic(i) {
-    var step = S.steps[i], inv = involved(step), any = Object.keys(inv).length > 0;
-    S.nodes.forEach(function (n) {
-      var e = L.nodeEls[n.id];
-      e.classList.toggle("on", !!inv[n.id]);
-      e.classList.toggle("dim", any && !inv[n.id]);
-      e.classList.remove("hit");
-    });
-    while (layers.fx.firstChild) layers.fx.removeChild(layers.fx.firstChild);
+  // ---------- world DOM ----------
+  function renderWorld() {
+    world = $("world"); world.innerHTML = "";
+    world.style.width = G.w + "px"; world.style.height = G.h + "px";
+    svg = el("svg", { "class": "wires", width: G.w, height: G.h }, world);
+    layer.groups = el("g", {}, svg); layer.edges = el("g", {}, svg); layer.trails = el("g", {}, svg); layer.nodes = el("g", {}, svg);
+    cards = div("cards", world);
+    G.groupEls = {}; G.nodeWrap = {}; G.nodeEl = {}; G.ring = {};
     if (S.layout === "graph") {
-      var visited = {}, active = {};
-      S.steps.forEach(function (s, si) { if (si < i) s.flows.forEach(function (f) { visited[f.edge] = 1; }); });
-      step.flows.forEach(function (f) { active[f.edge] = 1; });
-      L.edgeEls.forEach(function (e, k) { e.g.classList.toggle("visited", !!visited[k] && !active[k]); e.g.classList.toggle("active", !!active[k]); });
+      S.groups.forEach(function (g) {
+        var b = G.groups[g.id], gg = el("g", { "class": "g-group" }, layer.groups);
+        el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 12 }, gg);
+        el("text", { x: b.x + 14, y: b.y + 21 }, gg).textContent = g.label;
+        G.groupEls[g.id] = gg;
+      });
+      G.edgeEls = S.edges.map(function (e, i) {
+        var p = G.paths[i], g = el("g", { "class": "edge" + (e.dashed ? " dashed" : "") }, layer.edges);
+        var base = el("path", { "class": "base", d: p.d }, g);
+        var head = e.directed ? arrowHead(p.pts[p.pts.length - 1], p.pts[p.pts.length - 2], "head", g) : null;
+        var lab = null;
+        if (p.label) { lab = el("text", { "class": "elabel", x: p.label.x + 4, y: p.label.y + 12 }, g); lab.textContent = e.label; }
+        return { base: base, head: head, label: lab, len: base.getTotalLength(), d: p.d, dashed: e.dashed, from: e.from, to: e.to };
+      });
     } else {
-      L.msgs.forEach(function (m) {
-        m.g.classList.remove("past", "now", "future");
-        m.g.classList.add(m.step < i ? "past" : m.step === i ? "now" : "future");
+      G.life = {};
+      S.nodes.forEach(function (n, i) { G.life[n.id] = el("path", { "class": "lifeline", d: "M" + G.xs[i] + "," + G.headH + " V" + G.h }, layer.edges); });
+      G.msgs.forEach(function (m) {
+        var g = el("g", { "class": "msg" + (m.f.reply ? " reply" : "") }, layer.edges);
+        m.path = el("path", { "class": "mline", d: m.d }, g);
+        m.len = m.path.getTotalLength();
+        m.head = arrowHead(m.pts[m.pts.length - 1], m.pts[m.pts.length - 2], "head", g);
+        m.text = el("text", { x: m.self ? m.x1 + 54 : (m.x1 + m.x2) / 2, y: m.self ? m.y + 10 : m.y - 8, "text-anchor": m.self ? "start" : "middle" }, g);
+        m.text.textContent = m.f.label;
+        m.g = g;
       });
     }
-    renderPanel(i);
-  }
-
-  function pointsAlong(pathEl, reverse) {
-    var len = pathEl.getTotalLength();
-    return { len: len, at: function (t) { return pathEl.getPointAtLength(reverse ? len * (1 - t) : len * t); } };
-  }
-  function makePill(text, parent, rest) {
-    var g = el("g", { "class": "pill" + (rest ? " rest" : "") }, parent), w = Math.ceil(tw(text, F_PILL)) + 14;
-    el("rect", { x: -w / 2, y: -10, width: w, height: 20, rx: 10 }, g);
-    var t = el("text", { x: 0, y: 4, "text-anchor": "middle" }, g); t.textContent = text;
-    return g;
-  }
-  function trailDash(trail, len, t, reverse) {
-    if (reverse) trail.setAttribute("stroke-dasharray", "0 " + len * (1 - t) + " " + len * t + " " + len);
-    else trail.setAttribute("stroke-dasharray", len * t + " " + len);
-  }
-
-  function flowGeometry(i, k) {
-    var f = S.steps[i].flows[k];
-    if (S.layout === "graph") return { f: f, path: L.edgeEls[f.edge].path, reverse: f.reverse };
-    var m = L.msgs.find(function (x) { return x.step === i && x.flow === k; });
-    return { f: f, path: m.pathEl, reverse: false, msg: m };
-  }
-
-  function restPill(geo, k, done) {
-    if (S.layout !== "graph" || !geo.f.label) return;
-    var pa = pointsAlong(geo.path, geo.reverse), mid = pa.at(0.5), key = geo.f.edge;
-    done[key] = (done[key] || 0) + 1;
-    var p = makePill(geo.f.label, layers.fx, true);
-    p.setAttribute("transform", "translate(" + mid.x + "," + (mid.y - 14 - (done[key] - 1) * 24) + ")");
-  }
-
-  function finishFlow(geo) {
-    if (S.layout === "graph") {
-      var tr = el("path", { "class": "trail" + (geo.f.reply ? " reply" : ""), d: geo.path.getAttribute("d") }, layers.fx);
-      layers.fx.insertBefore(tr, layers.fx.firstChild);
-    } else {
-      geo.msg.headEl.style.opacity = 1;
-      geo.msg.pathEl.removeAttribute("stroke-dasharray");
-    }
-  }
-
-  function animateFlow(i, k, my, done) {
-    var geo = flowGeometry(i, k), pa = pointsAlong(geo.path, geo.reverse);
-    var dur = Math.min(1900, Math.max(750, 500 + pa.len * 1.6)) / speed;
-    var trail = null;
-    if (S.layout === "graph") { trail = el("path", { "class": "trail", d: geo.path.getAttribute("d") }, layers.fx); }
-    else { trail = geo.msg.pathEl; geo.msg.headEl.style.opacity = 0; }
-    var tok = el("g", { "class": "token" }, layers.fx);
-    el("circle", { "class": "halo", r: 11 }, tok); el("circle", { "class": "core", r: 5.5 }, tok);
-    var pill = (S.layout === "graph" && geo.f.label) ? makePill(geo.f.label, layers.fx) : null;
-    var t0 = null;
-    return new Promise(function (resolve) {
-      function frame(ts) {
-        if (my !== runId) { tok.remove(); if (pill) pill.remove(); resolve(false); return; }
-        if (t0 == null) t0 = ts;
-        var t = Math.min(1, (ts - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        var p = pa.at(e);
-        tok.setAttribute("transform", "translate(" + p.x + "," + p.y + ")");
-        if (pill) pill.setAttribute("transform", "translate(" + p.x + "," + (p.y - 22) + ")");
-        trailDash(trail, pa.len, e, geo.reverse);
-        if (t < 1) { requestAnimationFrame(frame); return; }
-        tok.remove(); if (pill) pill.remove();
-        if (S.layout === "graph") trail.remove();
-        finishFlow(geo); restPill(geo, k, done);
-        var target = L.nodeEls[geo.f.to];
-        target.classList.remove("hit"); void target.getBBox(); target.classList.add("hit");
-        resolve(true);
-      }
-      requestAnimationFrame(frame);
+    S.nodes.forEach(function (n) {
+      var b = G.boxes[n.id], wrap = el("g", {}, layer.nodes);
+      G.ring[n.id] = el("rect", { "class": "ring", x: b.x - 3, y: b.y - 3, width: b.w + 6, height: b.h + 6, rx: n.kind === "state" || n.kind === "actor" ? (b.h + 6) / 2 : 11 }, wrap);
+      G.nodeEl[n.id] = drawNode(n, b, wrap);
+      G.nodeWrap[n.id] = wrap;
     });
   }
 
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-
-  function enterStep(i, animate) {
-    clearTimeout(dwellTimer);
-    current = i;
-    var my = ++runId;
-    applyStatic(i);
-    var step = S.steps[i], done = {};
-    if (!animate || reduced || !step.flows.length) {
-      step.flows.forEach(function (f, k) { var g = flowGeometry(i, k); finishFlow(g); restPill(g, k, done); });
-      return Promise.resolve(true).then(function () { return afterStep(my); });
-    }
-    var run;
-    if (step.parallel) run = Promise.all(step.flows.map(function (f, k) { return animateFlow(i, k, my, done); }));
-    else run = step.flows.reduce(function (p, f, k) {
-      return p.then(function () { if (my !== runId) return; return animateFlow(i, k, my, done).then(function () { return wait(140 / speed); }); });
-    }, Promise.resolve());
-    return run.then(function () { return afterStep(my); });
-  }
-
-  function afterStep(my) {
-    if (my !== runId || !playing) return;
-    if (current >= S.steps.length - 1) { setPlaying(false); return; }
-    var cap = S.steps[current].caption.length;
-    dwellTimer = setTimeout(function () { if (playing && my === runId) enterStep(current + 1, true); }, Math.min(6500, 1300 + cap * 30) / speed);
-  }
-
-  // ---------- panel ----------
+  // ---------- cards ----------
   function splitLines(html) {
     var out = [], cur = "", stack = [], re = /(<span[^>]*>)|(<\/span>)|(\n)|([^<\n]+)/g, m;
     while ((m = re.exec(html))) {
@@ -565,126 +439,536 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 
   }
   function hlSet(list) {
     var set = {};
-    list.forEach(function (h) {
+    (list || []).forEach(function (h) {
       var m = String(h).match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-      if (!m) return;
-      for (var n = +m[1]; n <= +(m[2] || m[1]); n++) set[n] = 1;
+      if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) set[n] = 1;
     });
     return set;
   }
+  function dataText(v) { return typeof v === "string" ? v : JSON.stringify(v, null, 2); }
   function jsonHtml(v) {
-    var s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
-    if (typeof v === "string") return esc(s);
-    return esc(s).replace(/(&quot;|")((?:\\.|[^"\\])*)"(\s*:)?|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false|null)\b/g, function (all, q, str, colon, num, lit) {
+    if (typeof v === "string") return esc(v);
+    return esc(JSON.stringify(v, null, 2)).replace(/"((?:\\.|[^"\\])*)"(\s*:)?|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false|null)\b/g, function (all, str, colon, num, lit) {
       if (str !== undefined) return colon ? '<span class="j-key">"' + str + '"</span>' + colon : '<span class="j-str">"' + str + '"</span>';
       if (num !== undefined) return '<span class="j-num">' + num + "</span>";
       return '<span class="j-lit">' + lit + "</span>";
     });
   }
-  function renderPanel(i) {
-    var s = S.steps[i], n = S.steps.length;
-    $("stepnum").textContent = "Step " + (i + 1) + " of " + n;
-    $("steptitle").textContent = s.title || ("Step " + (i + 1));
-    $("caption").innerHTML = inline(s.caption);
-    $("counter").textContent = (i + 1) + " / " + n;
-    if (s.code) {
-      $("codebox").hidden = false;
-      $("codefile").textContent = s.code.file ? s.code.file + (s.code.line > 1 ? ":" + s.code.line : "") : "snippet";
-      $("codelang").textContent = s.code.lang;
-      var html;
-      try {
-        html = window.hljs && s.code.lang && hljs.getLanguage(s.code.lang) ? hljs.highlight(s.code.src, { language: s.code.lang, ignoreIllegals: true }).value : esc(s.code.src);
-      } catch (e) { html = esc(s.code.src); }
-      var hs = hlSet(s.code.highlight);
-      $("code").innerHTML = splitLines(html).map(function (ln, j) {
-        var no = s.code.line + j;
-        return '<div class="cl' + (hs[no] ? " hl" : "") + '"><span class="no">' + no + "</span><span>" + (ln || " ") + "</span></div>";
-      }).join("");
-    } else $("codebox").hidden = true;
-    if (s.data !== null) {
-      $("databox").hidden = false;
-      $("datalabel").textContent = s.dataLabel;
-      $("data").innerHTML = jsonHtml(s.data);
-    } else $("databox").hidden = true;
-    Array.prototype.forEach.call($("ticks").children, function (t, k) { t.className = "tick" + (k < i ? " done" : k === i ? " now" : ""); t.setAttribute("aria-current", k === i ? "step" : "false"); });
-    Array.prototype.forEach.call($("steplist").children, function (li, k) { li.className = k === i ? "now" : ""; });
-    $("prev").disabled = i === 0;
-    $("next").disabled = i === n - 1;
+  function norm(l) { return l.trim().replace(/,$/, ""); }
+  function makeDataCard(step, prevData) {
+    var c = div("card data", cards);
+    div("chead", c, '<span class="f">' + esc(step.dataLabel) + "</span><span>payload</span>");
+    var body = div("cbody", c), prev = {};
+    if (prevData !== null && prevData !== undefined) dataText(prevData).split("\n").forEach(function (l) { prev[norm(l)] = 1; });
+    var plain = dataText(step.data).split("\n"), html = jsonHtml(step.data).split("\n"), changed = [];
+    html.forEach(function (h, i) {
+      var isChg = prevData != null && !prev[norm(plain[i])] && /[\w"]/.test(plain[i]);
+      var ln = div("ln" + (isChg ? " chg" : ""), body, (isChg ? '<i class="bar"></i>' : "") + '<span class="tx">' + (h || " ") + "</span>");
+      if (isChg) changed.push(ln.firstChild);
+    });
+    return { el: c, body: body, bars: changed, w: c.offsetWidth, h: c.offsetHeight };
+  }
+  function makeCodeCard(code) {
+    var c = div("card code", cards);
+    div("chead", c, '<span class="f">' + esc(code.file ? code.file + ":" + code.line : "snippet") + "</span><span>" + esc(code.lang) + "</span>");
+    var body = div("cbody", c), html;
+    try { html = window.hljs && code.lang && hljs.getLanguage(code.lang) ? hljs.highlight(code.src, { language: code.lang, ignoreIllegals: true }).value : esc(code.src); }
+    catch (e) { html = esc(code.src); }
+    var hs = hlSet(code.highlight), bars = [];
+    splitLines(html).forEach(function (ln, j) {
+      var no = code.line + j, on = !!hs[no];
+      var d = div("ln", body, (on ? '<i class="bar"></i>' : "") + '<span class="no">' + no + '</span><span class="tx">' + (ln || " ") + "</span>");
+      if (on) bars.push(d.firstChild);
+    });
+    return { el: c, bars: bars, w: c.offsetWidth, h: c.offsetHeight };
   }
 
-  function setPlaying(on) {
-    playing = on;
+  // ---------- geometry for flows, placement, camera ----------
+  function flowGeo(si, fi) {
+    var f = S.steps[si].flows[fi];
+    if (S.layout === "graph") { var e = G.edgeEls[f.edge]; return { f: f, d: e.d, pathEl: e.base, len: e.len, rev: f.reverse }; }
+    var m = G.msgs.filter(function (x) { return x.step === si && x.flow === fi; })[0];
+    return { f: f, d: m.d, pathEl: m.path, len: m.len, rev: false, msg: m };
+  }
+  function ptAt(geo, p) { return geo.pathEl.getPointAtLength(geo.rev ? geo.len * (1 - p) : geo.len * p); }
+  function center(b) { return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
+  function union(list, pad) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    list.forEach(function (b) { if (!b) return; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); });
+    pad = pad || 0;
+    return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+  }
+  function rowY(si) {
+    if (S.layout !== "sequence") return 0;
+    var ms = G.msgs.filter(function (m) { return m.step <= si; });
+    return ms.length ? ms[ms.length - 1].y : G.headH + 30;
+  }
+  function placeCode(nodeId, si, w, h) {
+    var b = G.boxes[nodeId], c = center(b), right = c.x < G.w * 0.62;
+    if (S.layout === "sequence") {
+      var y = rowY(si);
+      return { x: right ? c.x + 28 : c.x - 28 - w, y: Math.max(G.headH + 10, y - h / 2), right: right, from: { x: c.x, y: Math.max(G.headH + 10, y) } };
+    }
+    return { x: right ? b.x + b.w + 40 : b.x - 40 - w, y: c.y - h / 2, right: right, from: { x: right ? b.x + b.w : b.x, y: c.y } };
+  }
+  function placeData(nodeId, si, w, h, codeRight) {
+    var b = G.boxes[nodeId], c = center(b);
+    if (S.layout === "sequence") {
+      var right = codeRight === undefined ? c.x < G.w * 0.62 : !codeRight, y = rowY(si);
+      return { x: right ? c.x + 20 : c.x - 20 - w, y: y + 14 };
+    }
+    return { x: c.x - w / 2, y: b.y - h - 18 };
+  }
+  function boxOf(pos, sz) { return pos ? { x: pos.x, y: pos.y, w: sz.w, h: sz.h } : null; }
+
+  var safe = { t: 60, b: 90, x: 28 };
+  function camFor(box) {
+    var W = $("stage").clientWidth, H = $("stage").clientHeight;
+    var vw = Math.max(80, W - 2 * safe.x), vh = Math.max(80, H - safe.t - safe.b);
+    var s = Math.min(vw / box.w, vh / box.h, 1.45);
+    var c = center(box);
+    return { x: safe.x + vw / 2 - c.x * s, y: safe.t + vh / 2 - c.y * s, scale: s };
+  }
+
+  // ---------- plan + timeline ----------
+  function anchorOf(step) {
+    if (step.code && step.code.node) return step.code.node;
+    if (step.flows.length) return step.flows[step.flows.length - 1].to;
+    if (step.focus.length) return step.focus[0];
+    return null;
+  }
+
+  function buildTimeline() {
+    var subs = $("subs"), thirds = $("thirds");
+    subs.innerHTML = ""; thirds.innerHTML = ""; recap = null;
+    var n = S.steps.length;
+    CH = S.steps.map(function (s, i) {
+      var sub = div("sub", subs);
+      sub.innerHTML = s.caption.split(/(?<=[.!?])\s+(?=[A-Z`(])/).map(function (x) { return '<span class="sen">' + inline(x) + "</span>"; }).join(" ");
+      var th = div("third", thirds, '<span class="k">Step ' + (i + 1) + " / " + n + '</span><span class="t">' + inline(s.title || "") + "</span>");
+      if (!s.title) th.querySelector(".t").remove();
+      return { step: s, sub: sub, third: th, pills: [] };
+    });
+    var rsub = div("sub", subs, inline(S.summary || "That's the whole path."));
+    var rthird = div("third", thirds, '<span class="k">Recap</span><span class="t">' + esc(S.title) + "</span>");
+    safe.b = subs.offsetHeight + 26;
+    safe.t = thirds.offsetHeight + 24;
+
+    // initial hidden state
+    var allNodes = S.nodes.map(function (x) { return G.nodeWrap[x.id]; });
+    gsap.set(allNodes, { autoAlpha: 0 });
+    gsap.set(S.nodes.map(function (x) { return G.ring[x.id]; }), { autoAlpha: 0 });
+    gsap.set([].slice.call(subs.children).concat([].slice.call(thirds.children)), { autoAlpha: 0 });
+    gsap.set(".sen", { opacity: 0 });
+    gsap.set($("intro"), { autoAlpha: 0 });
+    if (S.layout === "graph") {
+      gsap.set(Object.keys(G.groupEls).map(function (k) { return G.groupEls[k]; }), { autoAlpha: 0 });
+      G.edgeEls.forEach(function (e) {
+        if (e.dashed) gsap.set(e.base, { autoAlpha: 0 }); else gsap.set(e.base, { strokeDasharray: e.len + " " + e.len, strokeDashoffset: e.len });
+        if (e.head) gsap.set(e.head, { autoAlpha: 0 }); if (e.label) gsap.set(e.label, { autoAlpha: 0 });
+      });
+    } else {
+      gsap.set(Object.keys(G.life).map(function (k) { return G.life[k]; }), { autoAlpha: 0 });
+      G.msgs.forEach(function (m) { gsap.set(m.path, { strokeDasharray: m.len + " " + m.len, strokeDashoffset: m.len }); gsap.set([m.head, m.text], { autoAlpha: 0 }); });
+    }
+
+    tl = gsap.timeline({ paused: true, onUpdate: onTick, onComplete: syncPlay });
+    var revealed = {}, groupShown = {}, edgeShown = {};
+    function reveal(ids, at) {
+      var fresh = ids.filter(function (id) { return id && !revealed[id]; });
+      fresh.forEach(function (id, j) {
+        revealed[id] = 1;
+        tl.fromTo(G.nodeWrap[id], { autoAlpha: 0, scale: 0.6, transformOrigin: "50% 50%" }, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "back.out(1.8)", immediateRender: false }, at + j * 0.09);
+        if (S.layout === "graph") {
+          var g = S.inGroup[id];
+          if (g && !groupShown[g]) { groupShown[g] = 1; tl.fromTo(G.groupEls[g], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.45, immediateRender: false }, at - 0.05); }
+        } else {
+          tl.fromTo(G.life[id], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, immediateRender: false }, at + 0.2 + j * 0.09);
+        }
+      });
+      if (S.layout === "graph") G.edgeEls.forEach(function (e, k) {
+        if (edgeShown[k] || !revealed[e.from] || !revealed[e.to]) return;
+        edgeShown[k] = 1;
+        var when = at + 0.3 + fresh.length * 0.05;
+        if (e.dashed) tl.fromTo(e.base, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, immediateRender: false }, when);
+        else tl.to(e.base, { strokeDashoffset: 0, duration: 0.55, ease: "power2.out" }, when);
+        var extra = [e.head, e.label].filter(Boolean);
+        if (extra.length) tl.fromTo(extra, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, immediateRender: false }, when + 0.4);
+      });
+      return fresh.length;
+    }
+    // overview for intro and recap
+    var all = union(S.nodes.map(function (x) { return G.boxes[x.id]; }).concat(S.layout === "graph" ? Object.keys(G.groups).map(function (k) { return G.groups[k]; }) : []), 30);
+    if (S.layout === "sequence") all = union([all, { x: 0, y: 0, w: G.w, h: G.h }], 20);
+    gsap.set(world, camFor(all));
+
+    // intro title card
+    var t = 0;
+    tl.fromTo($("intro"), { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out", immediateRender: false }, 0.1);
+    if (S.reveal === "all") reveal(S.nodes.map(function (x) { return x.id; }), 1.3);
+    tl.to($("intro"), { autoAlpha: 0, y: -10, duration: 0.45, ease: "power2.in" }, S.reveal === "all" ? 2.4 : 1.9);
+    t = S.reveal === "all" ? 2.6 : 2.15;
+
+    var prev = null; // previous chapter's plan
+    CH.forEach(function (c, i) {
+      var s = c.step;
+      c.start = t;
+      // ---- exit previous chapter ----
+      if (prev) {
+        tl.to(prev.sub, { autoAlpha: 0, y: -6, duration: 0.3 }, t);
+        tl.to(prev.third, { autoAlpha: 0, duration: 0.25 }, t);
+        if (prev.pills.length) tl.to(prev.pills, { autoAlpha: 0, duration: 0.3 }, t);
+        if (prev.code) { tl.to(prev.code.el, { autoAlpha: 0, scale: 0.7, duration: 0.35, ease: "power2.in" }, t); tl.to(prev.conn, { autoAlpha: 0, duration: 0.25 }, t); }
+      }
+      tl.fromTo(c.third, { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.4, ease: "power2.out", immediateRender: false }, t + 0.15);
+      tl.fromTo(c.sub, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power2.out", immediateRender: false }, t + 0.25);
+      var sens = c.sub.querySelectorAll(".sen");
+      tl.fromTo(sens[0], { opacity: 0 }, { opacity: 1, duration: 0.35, immediateRender: false }, t + 0.3);
+
+      // ---- plan this chapter ----
+      var inv = {}; s.focus.forEach(function (id) { inv[id] = 1; }); s.flows.forEach(function (f) { inv[f.from] = 1; inv[f.to] = 1; });
+      var anchor = anchorOf(s); if (anchor && s.code) inv[anchor] = 1;
+      c.inv = inv;
+      var invIds = Object.keys(inv);
+      // order reveals in story order: flow sources, then targets, then focus
+      var order = [];
+      s.flows.forEach(function (f) { if (order.indexOf(f.from) < 0) order.push(f.from); if (order.indexOf(f.to) < 0) order.push(f.to); });
+      invIds.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+
+      // data card
+      if (s.data !== null) {
+        var dc = makeDataCard(s, prev && prev.data ? prev.step.data : null);
+        c.data = dc;
+        dc.startNode = s.flows.length ? s.flows[0].from : (anchor || invIds[0] || S.nodes[0].id);
+        dc.parkNode = s.flows.length ? s.flows[0].to : dc.startNode;
+      }
+      if (s.code) {
+        var cc = makeCodeCard(s.code);
+        c.code = cc;
+        cc.node = anchor || (invIds[0] || S.nodes[0].id);
+        cc.pos = placeCode(cc.node, i, cc.w, cc.h);
+        c.conn = el("path", { "class": "connector", d: "M" + cc.pos.from.x + "," + cc.pos.from.y + " L" + (cc.pos.right ? cc.pos.x : cc.pos.x + cc.w) + "," + (cc.pos.y + cc.h / 2) }, layer.trails);
+        gsap.set(c.conn, { autoAlpha: 0 });
+        gsap.set(cc.el, { autoAlpha: 0, x: cc.pos.x, y: cc.pos.y, transformOrigin: cc.pos.right ? "0% 50%" : "100% 50%" });
+        gsap.set(cc.bars, { scaleX: 0 });
+      }
+      if (c.data) {
+        var d = c.data;
+        d.park = placeData(d.parkNode, i, d.w, d.h, c.code ? c.code.pos.right : undefined);
+        d.morph = !!(prev && prev.data && prev.data.parkNode === d.startNode);
+        d.appear = d.morph ? { x: prev.data.park.x + prev.data.w / 2 - d.w / 2, y: prev.data.park.y + prev.data.h / 2 - d.h / 2 } : null;
+        gsap.set(d.el, { autoAlpha: 0 });
+        gsap.set(d.bars, { scaleX: 0 });
+      }
+      if (prev && prev.data && !(c.data && c.data.morph)) tl.to(prev.data.el, { autoAlpha: 0, scale: 0.85, duration: 0.35 }, t);
+
+      // camera A: everything involved, plus where the data card starts and parks
+      var boxes;
+      if (S.layout === "sequence") {
+        // follow the messages, not the headers (pinned labels show who is who)
+        var ry = rowY(i);
+        boxes = invIds.map(function (id) { var b = G.boxes[id]; return { x: b.x, y: ry - 30, w: b.w, h: 60 }; });
+        s.flows.forEach(function (f, k) { var m = flowGeo(i, k).msg; boxes.push({ x: Math.min(m.x1, m.x2) - 20, y: m.y - 30, w: Math.abs(m.x2 - m.x1) + (m.self ? 130 : 40), h: m.self ? 70 : 54 }); });
+        var rowsTop = union(boxes).y;
+        if (rowsTop - G.headH < 170) invIds.forEach(function (id) { boxes.push(G.boxes[id]); });
+      } else boxes = invIds.map(function (id) { return G.boxes[id]; });
+      if (c.data) { boxes.push(boxOf(c.data.park, c.data)); if (c.data.appear) boxes.push(boxOf(c.data.appear, c.data)); }
+      if (!boxes.length) boxes = [all];
+      tl.to(world, Object.assign(camFor(union(boxes, 36)), { duration: 1.0, ease: "power2.inOut" }), t);
+
+      var nNew = reveal(order, t + 0.2);
+      var tt = t + 0.85 + Math.max(0, nNew - 2) * 0.09;
+
+      // data card: morph from the previous payload, or pop in at the start of its trip
+      if (c.data) {
+        var dd = c.data, firstGeo = s.flows.length ? flowGeo(i, 0) : null;
+        var startPt = firstGeo ? ptAt(firstGeo, 0) : center(boxOf(dd.park, dd));
+        var travelPos = { x: startPt.x - dd.w / 2, y: startPt.y - dd.h / 2 };
+        if (dd.morph) {
+          var pd = prev.data;
+          tl.set(dd.el, { x: dd.appear.x, y: dd.appear.y }, tt);
+          tl.fromTo(dd.el, { autoAlpha: 0, scaleX: pd.w / dd.w, scaleY: pd.h / dd.h, transformOrigin: "50% 50%" }, { autoAlpha: 1, scaleX: 1, scaleY: 1, duration: 0.6, ease: "power2.inOut", immediateRender: false }, tt);
+          tl.fromTo(dd.body, { opacity: 0 }, { opacity: 1, duration: 0.3, immediateRender: false }, tt + 0.35);
+          tl.to(pd.el, { autoAlpha: 0, duration: 0.3 }, tt);
+          if (dd.bars.length) tl.fromTo(dd.bars, { scaleX: 0 }, { scaleX: 1, duration: 0.4, stagger: 0.1, ease: "power2.out", immediateRender: false }, tt + 0.55);
+          tt += 0.75 + (dd.bars.length ? 0.5 + dd.bars.length * 0.1 : 0);
+          if (firstGeo) { tl.to(dd.el, { x: travelPos.x, y: travelPos.y, scale: 0.82, duration: 0.45, ease: "power2.inOut" }, tt); tt += 0.45; }
+        } else {
+          var pos0 = firstGeo ? travelPos : dd.park;
+          tl.set(dd.el, { x: pos0.x, y: pos0.y }, tt);
+          tl.fromTo(dd.el, { autoAlpha: 0, scale: 0.5, transformOrigin: "50% 50%" }, { autoAlpha: 1, scale: firstGeo ? 0.82 : 1, duration: 0.45, ease: "back.out(1.6)", immediateRender: false }, tt);
+          tt += 0.55;
+        }
+      }
+
+      // flows
+      var flowStart = tt, maxEnd = tt;
+      s.flows.forEach(function (f, k) {
+        var st = s.parallel ? flowStart : tt;
+        var end = animateFlow(i, k, st, k === 0 && c.data ? c.data : null, c);
+        maxEnd = Math.max(maxEnd, end);
+        if (!s.parallel) tt = end + 0.12;
+      });
+      tt = Math.max(tt, maxEnd);
+      if (sens.length > 1) {
+        var when = s.flows.length ? Math.max(t + 1.2, flowStart + (tt - flowStart) * 0.5) : t + 1.4;
+        tl.fromTo([].slice.call(sens, 1), { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.6, immediateRender: false }, when);
+      }
+
+      // code opens out of the node doing the work
+      if (c.code) {
+        var cc2 = c.code, boxesB = [G.boxes[cc2.node], boxOf(cc2.pos, cc2)];
+        if (c.data) boxesB.push(boxOf(c.data.park, c.data));
+        tl.to(world, Object.assign(camFor(union(boxesB, 30)), { duration: 0.9, ease: "power2.inOut" }), tt);
+        tl.to(c.conn, { autoAlpha: 1, duration: 0.3 }, tt + 0.3);
+        tl.fromTo(cc2.el, { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.55, ease: "back.out(1.3)", immediateRender: false }, tt + 0.35);
+        tt += 0.95;
+        if (cc2.bars.length) { tl.fromTo(cc2.bars, { scaleX: 0 }, { scaleX: 1, duration: 0.35, stagger: 0.18, ease: "power2.out", immediateRender: false }, tt); tt += 0.35 + cc2.bars.length * 0.18; }
+      }
+
+      // pulse focus-only nodes
+      s.focus.forEach(function (id) { if (!s.flows.some(function (f) { return f.to === id; })) pulse(id, t + 1.0); });
+
+      var hold = clamp(1.4 + s.caption.length * 0.03, 2.2, 6.5);
+      c.end = tt + hold;
+      t = c.end + 0.02; // tiny gap so a pause at a step's end still shows that step
+      prev = c;
+    });
+
+    // recap: pull back to the whole picture
+    recap = { start: t, sub: rsub, third: rthird };
+    if (prev) {
+      tl.to(prev.sub, { autoAlpha: 0, duration: 0.3 }, t);
+      tl.to(prev.third, { autoAlpha: 0, duration: 0.25 }, t);
+      if (prev.pills.length) tl.to(prev.pills, { autoAlpha: 0, duration: 0.3 }, t);
+      if (prev.code) { tl.to(prev.code.el, { autoAlpha: 0, scale: 0.7, duration: 0.35 }, t); tl.to(prev.conn, { autoAlpha: 0, duration: 0.25 }, t); }
+      if (prev.data) tl.to(prev.data.el, { autoAlpha: 0, duration: 0.35 }, t);
+    }
+    reveal(S.nodes.map(function (x) { return x.id; }), t + 0.2);
+    tl.to(world, Object.assign(camFor(all), { duration: 1.2, ease: "power2.inOut" }), t);
+    tl.fromTo(rthird, { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.4, immediateRender: false }, t + 0.3);
+    tl.fromTo(rsub, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.4, immediateRender: false }, t + 0.4);
+    tl.to({}, { duration: 2.5 }, t + 0.8);
+    recap.end = tl.duration();
+
+    // chapter marks and list
+    var marks = $("marks"); marks.innerHTML = "";
+    var D = tl.duration();
+    CH.forEach(function (c) { var m = div("mark", marks); m.style.left = (c.start / D * 100) + "%"; });
+    var rm = div("mark", marks); rm.style.left = (recap.start / D * 100) + "%";
+    stateIdx = null; lastT = 0;
+  }
+
+  function pulse(id, at) {
+    tl.fromTo(G.ring[id], { autoAlpha: 0.9, scale: 1, transformOrigin: "50% 50%" }, { autoAlpha: 0, scale: 1.22, duration: 0.7, ease: "power2.out", immediateRender: false }, at);
+  }
+
+  function animateFlow(i, k, start, card, chapter) {
+    var geo = flowGeo(i, k), f = geo.f, len = geo.len;
+    var dur = clamp(0.6 + len * 0.004, 0.8, 1.8);
+    var trail;
+    if (S.layout === "graph") {
+      trail = el("path", { "class": "trail", d: geo.d, "data-ch": i }, layer.trails);
+      gsap.set(trail, { strokeDasharray: len + " " + len, strokeDashoffset: geo.rev ? -len : len });
+      tl.to(trail, { strokeDashoffset: 0, duration: dur, ease: "power1.inOut" }, start);
+      if (f.reply) tl.set(trail, { strokeDasharray: "6 5", strokeDashoffset: 0 }, start + dur);
+    } else {
+      var m = geo.msg;
+      tl.to(m.path, { strokeDashoffset: 0, duration: dur, ease: "power1.inOut" }, start);
+      if (f.reply) tl.set(m.path, { strokeDasharray: "6 5", strokeDashoffset: 0 }, start + dur);
+      tl.fromTo([m.head, m.text], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, immediateRender: false }, start + dur - 0.1);
+    }
+    var mover, mw, mh, pill = null, pw = 0;
+    if (card) { mover = card.el; mw = card.w; mh = card.h; }
+    else {
+      mover = div("tok", cards); mw = 16; mh = 16;
+      gsap.set(mover, { autoAlpha: 0 });
+      tl.fromTo(mover, { autoAlpha: 0, scale: 0.3 }, { autoAlpha: 1, scale: 1, duration: 0.2, immediateRender: false }, start - 0.08);
+      tl.to(mover, { autoAlpha: 0, scale: 0.3, duration: 0.2 }, start + dur - 0.02);
+    }
+    if (f.label) {
+      pill = div("pill", cards); pill.textContent = f.label; pw = pill.offsetWidth;
+      gsap.set(pill, { autoAlpha: 0 });
+      tl.fromTo(pill, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, immediateRender: false }, start - 0.05);
+      chapter.pills.push(pill);
+    }
+    var scaleK = card ? 0.82 : 1;
+    var proxy = { p: 0 };
+    tl.to(proxy, { p: 1, duration: dur, ease: "power1.inOut", onUpdate: function () {
+      var pt = ptAt(geo, proxy.p);
+      gsap.set(mover, { x: pt.x - mw / 2, y: pt.y - mh / 2 });
+      if (pill) gsap.set(pill, { x: pt.x - pw / 2, y: pt.y - (mh * scaleK) / 2 - 28 });
+    } }, start);
+    var end = start + dur;
+    if (pill) {
+      if (S.layout === "graph") { var mid = ptAt(geo, 0.5); tl.to(pill, { x: mid.x - pw / 2, y: mid.y - 30, duration: 0.4, ease: "power2.out" }, end); }
+      else tl.to(pill, { autoAlpha: 0, duration: 0.25 }, end);
+    }
+    if (card) { tl.to(card.el, { x: card.park.x, y: card.park.y, scale: 1, duration: 0.5, ease: "power2.out" }, end); end += 0.3; }
+    pulse(f.to, start + dur - 0.05);
+    return end;
+  }
+
+  // ---------- state that follows the playhead ----------
+  function chapterAt(t) {
+    if (!recap || !CH.length || t < CH[0].start) return -1;
+    if (t >= recap.start) return CH.length;
+    for (var i = CH.length - 1; i >= 0; i--) if (t >= CH[i].start) return i;
+    return -1;
+  }
+  function applyState(idx) {
+    if (idx === stateIdx) return;
+    stateIdx = idx;
+    var c = CH[idx], inv = c ? c.inv : {}, any = c && Object.keys(inv).length > 0;
+    S.nodes.forEach(function (n) {
+      var e = G.nodeEl[n.id];
+      e.classList.toggle("on", !!inv[n.id]);
+      e.classList.toggle("dim", !!any && !inv[n.id]);
+    });
+    [].forEach.call(layer.trails.querySelectorAll(".trail"), function (tr) { tr.classList.toggle("old", idx < CH.length && +tr.getAttribute("data-ch") < idx); });
+    if (S.layout === "sequence") G.msgs.forEach(function (m) { m.g.classList.toggle("now", m.step === idx); });
+    [].forEach.call($("chapters").children, function (li, k) { li.className = k === idx ? "now" : ""; });
+  }
+  // sequence: when the participant boxes scroll out of frame, pin their names to the top
+  function updateHeads() {
+    var heads = $("heads");
+    if (S.layout !== "sequence") { heads.hidden = true; return; }
+    heads.hidden = false;
+    var x = gsap.getProperty(world, "x"), y = gsap.getProperty(world, "y"), s = gsap.getProperty(world, "scaleX");
+    var off = G.headH * s + y < safe.t + 4;
+    heads.style.opacity = off ? 1 : 0;
+    heads.style.top = (safe.t - 10) + "px";
+    S.nodes.forEach(function (n, i) {
+      var chip = heads.children[i];
+      chip.style.transform = "translateX(" + (G.xs[i] * s + x) + "px) translateX(-50%)";
+      chip.style.opacity = gsap.getProperty(G.nodeWrap[n.id], "opacity") > 0.5 ? 1 : 0;
+    });
+  }
+  function buildHeads() {
+    var heads = $("heads"); heads.innerHTML = "";
+    if (S.layout === "sequence") S.nodes.forEach(function (n) { div("head", heads).textContent = n.label; });
+  }
+
+  function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function onTick() {
+    if (!recap) return; // timeline still being built
+    var t = tl.time();
+    if (autopause && !tl.paused()) {
+      for (var i = 0; i < CH.length; i++) {
+        var e = CH[i].end;
+        if (lastT < e - 0.001 && t >= e - 0.001) { tl.pause(e); t = e; showContinue(i); syncPlay(); break; }
+      }
+    }
+    lastT = t;
+    applyState(chapterAt(t));
+    updateHeads();
+    var D = tl.duration();
+    $("scrub").value = Math.round(t / D * 1000);
+    $("time").textContent = fmt(t) + " / " + fmt(D);
+  }
+  function showContinue(i) {
+    var b = $("continue"), nxt = CH[i + 1];
+    b.textContent = nxt ? "Next: " + (nxt.step.title || "step " + (i + 2)) + "  →" : "Recap  →";
+    b.hidden = false;
+  }
+  function syncPlay() {
+    var on = tl && !tl.paused() && tl.progress() < 1;
     var b = $("play");
     b.querySelector("span").textContent = on ? "Pause" : "Play";
     b.querySelector("svg").innerHTML = on ? '<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/>' : '<path d="M4 2.5v11L13 8z"/>';
-    b.setAttribute("aria-label", on ? "Pause" : "Play all steps");
-    if (!on) clearTimeout(dwellTimer);
+    b.setAttribute("aria-label", on ? "Pause" : "Play");
+    if (on) $("continue").hidden = true;
   }
-  function go(i) { if (i < 0 || i >= S.steps.length) return; enterStep(i, true); }
+  function seekPlay(t) { tl.seek(t, false); lastT = t; onTick(); tl.play(); syncPlay(); }
+  function togglePlay() {
+    if (!tl) return;
+    if (!tl.paused() && tl.progress() < 1) { tl.pause(); syncPlay(); return; }
+    if (tl.progress() >= 1) seekPlay(0); else { tl.play(); syncPlay(); }
+  }
+  function startOf(i) { return i < 0 ? 0 : i >= CH.length ? recap.start : CH[i].start; }
+  function nextStep() { var i = chapterAt(tl.time()); if (i < CH.length) seekPlay(startOf(i + 1)); }
+  function prevStep() {
+    var i = chapterAt(tl.time()), t = tl.time();
+    if (i >= 0 && t - startOf(i) > 1.2 && !(i < CH.length && Math.abs(t - CH[i].end) < 0.01)) seekPlay(startOf(i));
+    else seekPlay(startOf(Math.max(0, i - 1)));
+  }
 
   function buildChrome() {
     document.title = S.title;
     $("title").textContent = S.title;
-    $("summary").innerHTML = inline(S.summary);
-    $("summary").hidden = !S.summary;
-    $("eyebrow").textContent = (S.layout === "sequence" ? "Sequence" : "Flow") + " · " + S.steps.length + " steps";
+    $("summary").innerHTML = inline(S.summary); $("summary").hidden = !S.summary;
+    $("eyebrow").textContent = (S.layout === "sequence" ? "Sequence" : "Flow") + " explainer · " + S.steps.length + " steps";
+    $("introK").textContent = S.steps.length + " steps";
+    $("introT").textContent = S.title;
+    $("introS").innerHTML = inline(S.summary);
+    var list = $("chapters");
     S.steps.forEach(function (s, k) {
-      var t = document.createElement("button");
-      t.className = "tick"; t.title = (k + 1) + ". " + (s.title || s.caption);
-      t.setAttribute("aria-label", "Go to step " + (k + 1));
-      t.onclick = function () { setPlaying(false); go(k); };
-      $("ticks").appendChild(t);
       var li = document.createElement("li"), b = document.createElement("button");
       b.innerHTML = '<span class="n">' + String(k + 1).padStart(2, "0") + "</span><span>" + inline(s.title || s.caption) + "</span>";
-      b.onclick = function () { setPlaying(false); go(k); };
-      li.appendChild(b); $("steplist").appendChild(li);
+      b.onclick = function () { if (tl) seekPlay(startOf(k)); };
+      li.appendChild(b); list.appendChild(li);
     });
-    $("prev").onclick = function () { setPlaying(false); go(current - 1); };
-    $("next").onclick = function () { setPlaying(false); go(current + 1); };
-    $("replay").onclick = function () { go(current); };
     $("play").onclick = togglePlay;
-    Array.prototype.forEach.call(document.querySelectorAll(".speed button"), function (b) {
+    $("next").onclick = function () { if (tl) nextStep(); };
+    $("prev").onclick = function () { if (tl) prevStep(); };
+    $("continue").onclick = function () { if (tl) { tl.play(); syncPlay(); } };
+    $("scrub").addEventListener("input", function (e) {
+      if (!tl) return;
+      tl.pause(); var t = e.target.value / 1000 * tl.duration();
+      tl.seek(t, false); lastT = t; $("continue").hidden = true; onTick(); syncPlay();
+    });
+    $("autopause").onchange = function (e) { autopause = e.target.checked; };
+    [].forEach.call(document.querySelectorAll(".speed button"), function (b) {
       b.onclick = function () {
-        speed = +b.dataset.speed;
-        Array.prototype.forEach.call(document.querySelectorAll(".speed button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        speed = +b.dataset.speed; if (tl) tl.timeScale(speed);
+        [].forEach.call(document.querySelectorAll(".speed button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       };
     });
     document.addEventListener("keydown", function (e) {
-      if (e.target.closest && e.target.closest("input, textarea, select")) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); setPlaying(false); go(current + 1); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); setPlaying(false); go(current - 1); }
-      else if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); togglePlay(); }
-      else if (e.key === "r" || e.key === "R") go(current);
+      if (!tl || (e.target.closest && e.target.closest("input[type=checkbox], select, textarea"))) return;
+      if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); togglePlay(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); nextStep(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); prevStep(); }
     });
   }
-  function togglePlay() {
-    if (playing) { setPlaying(false); return; }
-    setPlaying(true);
-    go(current >= S.steps.length - 1 ? 0 : current + 1);
+
+  function build(atTime, play) {
+    renderWorld();
+    buildHeads();
+    buildTimeline();
+    tl.timeScale(speed);
+    tl.seek(atTime || 0, false); lastT = atTime || 0; onTick();
+    if (play) tl.play();
+    syncPlay();
   }
 
-  function showError(msg) {
-    var st = $("stage"); st.innerHTML = "";
-    var pre = document.createElement("pre"); pre.className = "error"; pre.textContent = msg; st.appendChild(pre);
-  }
+  function showError(msg) { var l = $("loading"); l.className = "error"; l.textContent = msg; l.hidden = false; }
 
   function boot() {
     try { S = window.parseScene(JSON.parse($("scene-data").textContent)); }
     catch (e) { showError(String(e.message || e)); return; }
     buildChrome();
+    if (!window.gsap) { showError("The animation library (GSAP) did not load. Check the network and reload."); return; }
     var fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, wait(1500)]) : Promise.resolve();
     fontsReady.then(function () {
       if (S.layout === "graph" && !window.ELK) throw new Error("The layout engine (elkjs) did not load. Check the network and reload.");
       return S.layout === "graph" ? layoutGraph() : layoutSequence();
     }).then(function (layout) {
-      L = layout;
-      var pad = 28, st = $("stage");
-      st.innerHTML = "";
-      svg = el("svg", { viewBox: (-pad) + " " + (-pad) + " " + (L.w + 2 * pad) + " " + (L.h + 2 * pad), role: "img", "aria-label": S.title }, st);
-      svg.style.maxWidth = Math.max(L.w + 2 * pad, 420) * 1.25 + "px";
-      svg.style.minWidth = Math.min(L.w + 2 * pad, 560) + "px";
-      if (S.layout === "graph") renderGraph(); else renderSequence();
-      enterStep(0, true);
+      G = layout;
+      $("loading").hidden = true;
+      build(0, true);
+      var lastW = $("stage").clientWidth, lastH = $("stage").clientHeight, timer = null;
+      if (window.ResizeObserver) new ResizeObserver(function () {
+        var w = $("stage").clientWidth, h = $("stage").clientHeight;
+        if (Math.abs(w - lastW) < 24 && Math.abs(h - lastH) < 24) return;
+        lastW = w; lastH = h;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          var t = tl ? tl.time() : 0, playing = tl && !tl.paused() && tl.progress() < 1;
+          if (tl) tl.kill();
+          build(t, playing);
+        }, 250);
+      }).observe($("stage"));
     }).catch(function (e) { showError(String(e.message || e)); });
   }
   boot();

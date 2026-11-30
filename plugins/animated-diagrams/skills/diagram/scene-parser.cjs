@@ -97,7 +97,9 @@
       var code = null;
       if (s.code) {
         if (!s.code.src) errors.push(where + ": code.src is required when code is given");
+        if (s.code.node && !nodeById[s.code.node]) errors.push(where + ': code.node uses unknown node "' + s.code.node + '"');
         code = {
+          node: s.code.node || "",
           file: s.code.file || "", line: s.code.line || 1, lang: s.code.lang || "",
           src: Array.isArray(s.code.src) ? s.code.src.join("\n") : String(s.code.src || ""),
           highlight: s.code.highlight || []
@@ -114,6 +116,7 @@
     if (errors.length) throw new Error("Scene has " + errors.length + " problem(s):\n- " + errors.join("\n- "));
     return {
       title: raw.title, summary: raw.summary || "", layout: layout, direction: direction,
+      reveal: raw.reveal === "all" ? "all" : "progressive",
       nodes: nodes, edges: edges, groups: groups, inGroup: inGroup, steps: steps
     };
   }

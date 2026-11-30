@@ -8,8 +8,10 @@ argument-hint: <what to explain, e.g. "how a login request reaches the database"
 # Animated diagram
 
 The user learns visually. Turn the question into a short **scene** (JSON), build it into the
-player page with `build.mjs`, and publish that page. You write only the scene; the player handles
-layout, motion, step controls, code and payload panels, and light/dark themes.
+player page with `build.mjs`, and publish that page. You write only the scene. The player turns it
+into an explainer video: a title card, boxes that appear as the story reaches them, a camera that
+follows the action, payload cards that travel along the arrows and change shape, code that opens
+next to the box doing the work, timed subtitles, and a timeline you can scrub that pauses after each step.
 
 Files in this skill's base directory:
 - `SCENE-FORMAT.md`: the scene format. **Read it before writing a scene.**
@@ -39,15 +41,26 @@ now and tell the user which part could be its own follow-up `/diagram`.
 Write it to a scratch location (the session scratchpad if there is one, otherwise a temp dir), not into
 the user's repo unless they ask to keep it.
 
-- **One idea per step.** Title ≤ 7 words; caption 1–2 plain sentences that say *why*, not only what.
+Write it like the script of a short explainer video:
+
+- **One idea per step.** Title ≤ 7 words. Caption: 1–3 short, plain sentences that say *why*, not
+  only what. They appear one at a time as subtitles, so the first sentence should make sense alone.
   Put identifiers in backticks.
+- **Let the payload tell the story.** A step's `data` card rides along that step's **first** flow and
+  parks at its target. When the next step's first flow starts from that same node, the card changes
+  shape into the new payload and the changed lines flash. So give each hop the data as it looks at
+  that moment, and order flows so the data path is continuous. Keep payloads to about 10 lines;
+  they have to fit on a moving card.
 - **Code excerpts are copied verbatim** from the files you read, with the real start `line` and
-  `highlight` on the lines that matter. 3–10 lines. Never invent code for a real project.
-- **Payloads show the data at that moment**, derived from types, schemas, fixtures or tests. When you
-  had to make values up, make them obviously illustrative and say so in the summary.
+  `highlight` on the lines that matter. 3–8 lines. The excerpt opens next to the last flow's target;
+  set `code.node` when another box is doing the work. Never invent code for a real project.
+- **Payload values come from the code**: types, schemas, fixtures or tests. When you had to make
+  values up, make them obviously illustrative and say so in the summary.
 - Flow labels are short (≤ 32 chars): the call, message or data name.
 - Use `-->` for responses, async or fire-and-forget hops; `parallel: true` when hops really run concurrently;
   `focus` for a step where a component works without sending anything.
+- Boxes appear as the story first reaches them, which suits a walkthrough. For architecture overviews
+  where the whole map matters from the start, set `"reveal": "all"`.
 
 ## 4. Build
 

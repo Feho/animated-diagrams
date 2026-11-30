@@ -19,6 +19,7 @@ A scene is one JSON object. `build.mjs` validates it and reports every problem a
 | `summary`   | no       | Context line under the title.                                      |
 | `layout`    | no       | `graph` (default) or `sequence`.                                   |
 | `direction` | no       | Graph only: `RIGHT` (default), `DOWN`, `LEFT`, `UP`.               |
+| `reveal`    | no       | `progressive` (default): boxes appear when the story first reaches them. `all`: the whole diagram appears after the title card. |
 | `diagram`   | yes      | Array of lines (or one string with newlines). See below.           |
 | `steps`     | yes      | Array of steps. See below.                                         |
 
@@ -94,16 +95,30 @@ trust boundary. A node can be in at most one group, and groups don't nest.
 | `flows`     | no       | Hops animated in this step, in order: `"a -> b: label"`, or `"a --> b: label"` for a response or async hop (dashed). In sequence layout `"a -> a: label"` is a self-call. |
 | `parallel`  | no       | `true` animates all flows at once instead of one after another.                               |
 | `focus`     | no       | Node ids to highlight with no movement (a component doing work). Flow endpoints are highlighted automatically; everything else dims. |
-| `code`      | no       | `src` (string or array of lines, required), `file`, `line` (number of the first line, default 1), `lang` (highlight.js name: `typescript`, `python`, `go`, `rust`, `java`, `sql`, `bash`, …), `highlight` (line numbers or `"a-b"` ranges, using the real line numbers). |
-| `data`      | no       | Any JSON value (pretty-printed and colored) or a string (shown as-is). The payload at this moment. |
-| `dataLabel` | no       | Heading for the payload box. Default `Data`.                                                  |
+| `code`      | no       | `src` (string or array of lines, required), `file`, `line` (number of the first line, default 1), `lang` (highlight.js name: `typescript`, `python`, `go`, `rust`, `java`, `sql`, `bash`, …), `highlight` (line numbers or `"a-b"` ranges, using the real line numbers), `node` (which box the code opens next to; default: the last flow's target, else the first `focus` node). |
+| `data`      | no       | Any JSON value (pretty-printed and colored) or a string (shown as-is). The payload at this moment. It rides along the step's first flow. |
+| `dataLabel` | no       | Heading for the payload card. Default `Data`.                                                 |
 
-## Behavior worth knowing
+## What the player does with a scene
 
-- Graph: edges traveled in earlier steps stay faintly highlighted, so the route builds up as you go.
-  Each flow's label stays on its edge for the rest of the step.
-- Sequence: rows for every message are laid out up front. Past messages stay visible, the current
-  ones are drawn as the token moves, and future ones are hidden.
-- The page opens on step 1 and plays its motion once. Use ← → to step, Space to play all, R to replay,
-  and 0.5× / 1× / 2× to change speed. Reduced-motion users get the final state of each step without
-  the movement.
+Each step becomes one chapter on a timeline:
+
+1. The chapter title slides in at the top left, and the first caption sentence appears as a subtitle.
+2. Boxes involved for the first time pop in, and the edges between visible boxes draw themselves.
+   The camera moves to frame everything the step touches.
+3. The payload card appears at the first flow's source. If the previous step's card parked on that
+   same node, it changes shape into the new payload instead, and the changed lines flash orange.
+4. Flows play in order (or together with `parallel`): a token, or the payload card, travels the edge
+   with its label while a trail draws behind it, and the target box pulses on arrival.
+5. If there is code, the camera moves to that box and the excerpt opens next to it; highlighted
+   lines light up one by one. Remaining caption sentences appear.
+6. The chapter holds long enough to read the caption, then playback pauses until the viewer continues.
+   Trails from earlier chapters stay faintly visible, so the route builds up.
+
+After the last step, a recap pulls back to the whole diagram with the full route highlighted.
+
+Sequence layout follows the messages down the page. When the participant boxes leave the frame,
+their names stay pinned along the top.
+
+Controls: Space play/pause, ← → previous/next step, drag the timeline to scrub, 0.5× / 1× / 1.5×
+speed, and a "Pause after each step" toggle.

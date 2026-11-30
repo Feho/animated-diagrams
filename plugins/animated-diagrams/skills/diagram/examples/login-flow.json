@@ -1,0 +1,134 @@
+{
+  "title": "Login Request Flow",
+  "summary": "Example scene for a fictional Node app: what happens between clicking `Sign in` and getting a session cookie.",
+  "layout": "graph",
+  "direction": "RIGHT",
+  "diagram": [
+    "form: Login form | ui/LoginForm.tsx (client)",
+    "route: POST /api/login | routes/auth.ts",
+    "validate: checkPassword() | auth/password.ts (fn)",
+    "users: users table | Postgres (store)",
+    "sessions: Session store | Redis (store)",
+    "audit: audit-events | Kafka topic (queue)",
+
+    "group browser \"Browser\": form",
+    "group api \"API server\": route, validate",
+    "group data \"Data\": users, sessions, audit",
+
+    "form -> route",
+    "route -> validate",
+    "validate -> users",
+    "route -> sessions",
+    "route --> audit: async"
+  ],
+  "steps": [
+    {
+      "title": "The form posts the credentials",
+      "caption": "`onSubmit` stops the page from reloading and sends the email and password as JSON to `/api/login`.",
+      "flows": ["form -> route: POST /api/login"],
+      "code": {
+        "file": "ui/LoginForm.tsx", "line": 18, "lang": "typescript", "highlight": ["21-25"],
+        "src": [
+          "async function onSubmit(e: FormEvent) {",
+          "  e.preventDefault();",
+          "  setPending(true);",
+          "  const res = await fetch(\"/api/login\", {",
+          "    method: \"POST\",",
+          "    headers: { \"Content-Type\": \"application/json\" },",
+          "    body: JSON.stringify({ email, password }),",
+          "  });"
+        ]
+      },
+      "dataLabel": "Request body",
+      "data": { "email": "ada@example.com", "password": "••••••••" }
+    },
+    {
+      "title": "The route hands off to the password check",
+      "caption": "The route handler only parses the body. It delegates the real work to `checkPassword()`, so the same check can be reused by the CLI login.",
+      "flows": ["route -> validate: { email, password }"],
+      "code": {
+        "file": "routes/auth.ts", "line": 9, "lang": "typescript", "highlight": [11],
+        "src": [
+          "router.post(\"/api/login\", async (req, res) => {",
+          "  const { email, password } = LoginBody.parse(req.body);",
+          "  const user = await checkPassword(email, password);",
+          "  if (!user) return res.status(401).json({ error: \"invalid_credentials\" });"
+        ]
+      },
+      "dataLabel": "Parsed by zod",
+      "data": { "email": "ada@example.com", "password": "••••••••" }
+    },
+    {
+      "title": "Look the user up by email",
+      "caption": "One indexed query on `users.email`. Only the columns needed for the check are selected.",
+      "flows": ["validate -> users: SELECT … WHERE email = $1"],
+      "code": {
+        "file": "auth/password.ts", "line": 4, "lang": "typescript", "highlight": ["5-8"],
+        "src": [
+          "export async function checkPassword(email: string, password: string) {",
+          "  const { rows } = await db.query(",
+          "    \"SELECT id, email, password_hash FROM users WHERE email = $1\",",
+          "    [email.toLowerCase()],",
+          "  );"
+        ]
+      },
+      "dataLabel": "Query parameters",
+      "data": ["ada@example.com"]
+    },
+    {
+      "title": "Compare against the stored hash",
+      "caption": "The row comes back with a bcrypt hash. `bcrypt.compare` hashes the submitted password with the same salt and compares the two in constant time.",
+      "flows": ["users -> validate: 1 row"],
+      "focus": ["validate"],
+      "code": {
+        "file": "auth/password.ts", "line": 9, "lang": "typescript", "highlight": [11],
+        "src": [
+          "  const user = rows[0];",
+          "  if (!user) return null;",
+          "  const ok = await bcrypt.compare(password, user.password_hash);",
+          "  return ok ? { id: user.id, email: user.email } : null;",
+          "}"
+        ]
+      },
+      "dataLabel": "Row from Postgres",
+      "data": { "id": 4182, "email": "ada@example.com", "password_hash": "$2b$12$Qm1Fh…e9Zu" }
+    },
+    {
+      "title": "Return the user, without the hash",
+      "caption": "Only `id` and `email` travel back to the route. The hash never leaves `auth/password.ts`.",
+      "flows": ["validate -> route: { id, email }"],
+      "dataLabel": "Returned to the route",
+      "data": { "id": 4182, "email": "ada@example.com" }
+    },
+    {
+      "title": "Create a session in Redis",
+      "caption": "A random session id becomes the Redis key. The value is the user id, and it expires after 7 days.",
+      "flows": ["route -> sessions: SET sess:… EX 604800"],
+      "code": {
+        "file": "routes/auth.ts", "line": 13, "lang": "typescript", "highlight": ["13-14"],
+        "src": [
+          "  const sid = crypto.randomBytes(24).toString(\"base64url\");",
+          "  await redis.set(`sess:${sid}`, String(user.id), { EX: 60 * 60 * 24 * 7 });"
+        ]
+      },
+      "dataLabel": "Redis write",
+      "data": { "key": "sess:Zx81…Qp", "value": "4182", "ttlSeconds": 604800 }
+    },
+    {
+      "title": "Reply, and log the event in the background",
+      "caption": "Two things happen at once: the browser gets `200` with an `HttpOnly` cookie, and an audit event is published without waiting for Kafka to acknowledge it.",
+      "parallel": true,
+      "flows": ["route -> form: 200 + Set-Cookie", "route --> audit: login.succeeded"],
+      "code": {
+        "file": "routes/auth.ts", "line": 15, "lang": "typescript", "highlight": [15, 16],
+        "src": [
+          "  void audit.publish(\"login.succeeded\", { userId: user.id, ip: req.ip });",
+          "  res.cookie(\"sid\", sid, { httpOnly: true, secure: true, sameSite: \"lax\" }).json({ ok: true });",
+          "});"
+        ]
+      },
+      "dataLabel": "Response headers",
+      "data": { "status": 200, "set-cookie": "sid=Zx81…Qp; HttpOnly; Secure; SameSite=Lax" }
+    }
+  ]
+}

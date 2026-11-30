@@ -1,0 +1,11 @@
+{
+  "name": "animated-diagrams",
+  "owner": { "name": "Feho" },
+  "plugins": [
+    {
+      "name": "animated-diagrams",
+      "source": "./plugins/animated-diagrams",
+      "description": "/diagram: explain code with animated, step-through diagrams published as a page."
+    }
+  ]
+}

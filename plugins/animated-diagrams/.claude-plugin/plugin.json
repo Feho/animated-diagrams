@@ -1,0 +1,6 @@
+{
+  "name": "animated-diagrams",
+  "version": "0.1.0",
+  "description": "/diagram: explain how code works with animated, step-through flow and sequence diagrams.",
+  "author": { "name": "Feho" }
+}

@@ -1,0 +1,66 @@
+{
+  "title": "Deploy Webhook Retries",
+  "summary": "Example sequence for a fictional deploy bot: a push webhook arrives, is queued, and the deploy call is retried once after a timeout.",
+  "layout": "sequence",
+  "diagram": [
+    "gh: GitHub (external)",
+    "hook: Webhook endpoint | api/webhooks.ts",
+    "q: deploy-jobs | BullMQ (queue)",
+    "worker: Deploy worker | jobs/deploy.ts",
+    "fly: Fly.io Machines API (external)"
+  ],
+  "steps": [
+    {
+      "title": "GitHub sends the push event",
+      "caption": "GitHub POSTs the payload and signs it with the shared secret in the `X-Hub-Signature-256` header.",
+      "flows": ["gh -> hook: POST /webhooks/github"],
+      "dataLabel": "Headers",
+      "data": { "x-github-event": "push", "x-hub-signature-256": "sha256=9f2c…a1" }
+    },
+    {
+      "title": "Check the signature",
+      "caption": "The endpoint recomputes the HMAC of the raw body and compares it in constant time. A request that fails this never reaches the queue.",
+      "flows": ["hook -> hook: verify HMAC"],
+      "code": {
+        "file": "api/webhooks.ts", "line": 22, "lang": "typescript", "highlight": [23, 24],
+        "src": [
+          "const raw = await req.text();",
+          "const expected = \"sha256=\" + hmac(\"sha256\", SECRET).update(raw).digest(\"hex\");",
+          "if (!timingSafeEqual(sig, expected)) return new Response(null, { status: 401 });"
+        ]
+      }
+    },
+    {
+      "title": "Queue the job and answer fast",
+      "caption": "The endpoint queues the job and replies `202` right away. GitHub gives up on webhooks that take longer than 10 seconds, so deploying inline would fail.",
+      "flows": ["hook -> q: add(\"deploy\", { sha })", "hook --> gh: 202 Accepted"],
+      "dataLabel": "Job",
+      "data": { "name": "deploy", "data": { "sha": "8c1e0f4", "branch": "main" }, "opts": { "attempts": 3, "backoff": { "type": "exponential", "delay": 5000 } } }
+    },
+    {
+      "title": "The worker picks it up",
+      "caption": "A free worker takes the job. BullMQ locks it so no other worker can run the same deploy.",
+      "flows": ["q -> worker: job #311 (attempt 1)"]
+    },
+    {
+      "title": "First attempt times out",
+      "caption": "The Machines API doesn't answer within 30 s. The worker throws, and BullMQ puts the job back with a 5 s delay.",
+      "flows": ["worker -> fly: POST /machines/…/update", "fly --> worker: timeout (30 s)", "worker --> q: failed, retry in 5 s"],
+      "code": {
+        "file": "jobs/deploy.ts", "line": 31, "lang": "typescript", "highlight": [32],
+        "src": [
+          "export async function deploy(job: Job<{ sha: string }>) {",
+          "  await fly.updateMachine(APP, { image: `registry.fly.io/app:${job.data.sha}` }, { timeout: 30_000 });",
+          "}"
+        ]
+      }
+    },
+    {
+      "title": "Second attempt succeeds",
+      "caption": "After the backoff, the same job runs again. Because the update is idempotent (same image tag), retrying is safe.",
+      "flows": ["q -> worker: job #311 (attempt 2)", "worker -> fly: POST /machines/…/update", "fly --> worker: 200 OK", "worker --> q: completed"],
+      "dataLabel": "Final job state",
+      "data": { "id": 311, "attemptsMade": 2, "status": "completed" }
+    }
+  ]
+}

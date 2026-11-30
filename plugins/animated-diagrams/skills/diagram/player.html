@@ -1,0 +1,692 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: an engineering notebook. Dot-grid stage on the left, step notes on the right,
+   one cobalt "signal" color for whatever is moving right now. */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --stage: #fafbfc;
+  --grid: #d9dee7;
+  --ink: #18202e;
+  --muted: #5a6477;
+  --line: #a9b2c1;
+  --node: #ffffff;
+  --node-stroke: #7d879a;
+  --group: rgba(120, 134, 160, 0.07);
+  --group-stroke: #c3cad6;
+  --signal: #2f5bea;
+  --signal-soft: rgba(47, 91, 234, 0.32);
+  --signal-fill: #eaf0ff;
+  --on-signal: #ffffff;
+  --code-bg: #f6f7fa;
+  --code-hl: rgba(47, 91, 234, 0.10);
+  --k-keyword: #8a3ffc; --k-string: #0f7b5f; --k-number: #b5530b; --k-comment: #8590a2; --k-title: #1f4fd1; --k-attr: #a02c6d;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #151a23; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
+    --line: #4a5466; --node: #1a202b; --node-stroke: #5d687c; --group: rgba(140, 160, 200, 0.05); --group-stroke: #343d4c;
+    --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.34); --signal-fill: #1c2747; --on-signal: #0e1218;
+    --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.14);
+    --k-keyword: #c49bff; --k-string: #5fd3a8; --k-number: #f0a36a; --k-comment: #6f7a8d; --k-title: #8fb0ff; --k-attr: #f28dc0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #151a23; --stage: #11161e; --grid: #252c38; --ink: #e5e9f1; --muted: #97a1b3;
+  --line: #4a5466; --node: #1a202b; --node-stroke: #5d687c; --group: rgba(140, 160, 200, 0.05); --group-stroke: #343d4c;
+  --signal: #7d9bff; --signal-soft: rgba(125, 155, 255, 0.34); --signal-fill: #1c2747; --on-signal: #0e1218;
+  --code-bg: #10151d; --code-hl: rgba(125, 155, 255, 0.14);
+  --k-keyword: #c49bff; --k-string: #5fd3a8; --k-number: #f0a36a; --k-comment: #6f7a8d; --k-title: #8fb0ff; --k-attr: #f28dc0;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.app { max-width: 1440px; margin: 0 auto; padding-block: 20px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 16px; }
+
+.top { display: grid; gap: 4px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -0.005em; }
+.summary { margin: 0; color: var(--muted); max-width: 72ch; }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
+@media (max-width: 920px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+
+.stagecol { display: grid; gap: 10px; min-width: 0; }
+.stage { position: relative; background-color: var(--stage); border: 1px solid var(--group-stroke); border-radius: var(--radius);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 18px 18px;
+  overflow-x: auto; min-height: 240px; display: flex; padding: 12px; }
+.stage > * { margin: auto; }
+.stage svg { display: block; flex: none; width: 100%; height: auto; max-height: 72vh; overflow: visible; }
+.stage .loading { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.error { white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--group-stroke); border-radius: 8px; padding: 12px; margin: 0; }
+
+/* transport */
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.btns { display: flex; gap: 4px; }
+.btn { appearance: none; border: 1px solid var(--group-stroke); background: var(--surface); color: var(--ink); border-radius: 8px;
+  height: 36px; min-width: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: 500 13px var(--font-ui); cursor: pointer; }
+.btn:hover { border-color: var(--node-stroke); }
+.btn:focus-visible, .tick:focus-visible, .steplist button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); min-width: 84px; }
+.btn svg { width: 16px; height: 16px; }
+.speed { display: flex; border: 1px solid var(--group-stroke); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.speed button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px var(--font-mono); padding: 0 10px; height: 34px; cursor: pointer; }
+.speed button[aria-pressed="true"] { background: var(--signal-fill); color: var(--signal); }
+.ticks { flex: 1 1 200px; display: flex; gap: 3px; min-width: 160px; }
+.tick { appearance: none; border: 0; padding: 0; flex: 1; height: 8px; border-radius: 4px; background: var(--group-stroke); cursor: pointer; }
+.tick.done { background: var(--signal-soft); }
+.tick.now { background: var(--signal); }
+.counter { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* panel */
+.panel { background: var(--surface); border: 1px solid var(--group-stroke); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.stepnum { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal); }
+.panel h2 { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.2; margin: 2px 0 0; text-wrap: balance; }
+.caption { margin: 0; font-size: 15px; line-height: 1.6; }
+.caption code, .steplist code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); border: 1px solid var(--group-stroke); padding: 0 4px; border-radius: 4px; }
+.box { border: 1px solid var(--group-stroke); border-radius: 8px; overflow: hidden; min-width: 0; background: var(--code-bg); }
+.boxhead { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; font: 500 11px var(--font-mono); color: var(--muted); border-bottom: 1px solid var(--group-stroke); background: var(--surface); }
+.boxhead .file { color: var(--ink); overflow-wrap: anywhere; }
+.box pre { margin: 0; padding: 8px 0; overflow-x: auto; font: 12.5px/1.6 var(--font-mono); }
+.cl { display: flex; padding-right: 12px; min-width: max-content; }
+.cl .no { width: 44px; flex: none; text-align: right; padding-right: 12px; color: var(--k-comment); user-select: none; font-variant-numeric: tabular-nums; }
+.cl.hl { background: var(--code-hl); box-shadow: inset 3px 0 0 var(--signal); }
+.cl.hl .no { color: var(--signal); }
+.data pre { padding: 10px 12px; }
+.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--k-keyword); }
+.hljs-string, .hljs-regexp, .hljs-template-tag, .j-str { color: var(--k-string); }
+.hljs-number, .j-num, .j-lit { color: var(--k-number); }
+.hljs-comment, .hljs-meta { color: var(--k-comment); font-style: italic; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--k-title); }
+.hljs-attr, .hljs-property, .hljs-attribute, .j-key { color: var(--k-attr); }
+.hljs-type, .hljs-params { color: var(--ink); }
+
+.steplist { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--group-stroke); display: grid; gap: 2px; counter-reset: s; }
+.steplist button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 13px/1.35 var(--font-ui); text-align: left;
+  width: 100%; padding: 5px 8px; border-radius: 6px; cursor: pointer; display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
+.steplist button:hover { background: var(--code-bg); }
+.steplist .n { font: 500 11px/1.8 var(--font-mono); font-variant-numeric: tabular-nums; }
+.steplist li.now button { color: var(--ink); background: var(--signal-fill); font-weight: 500; }
+.steplist li.now .n { color: var(--signal); }
+.keys { font: 11px var(--font-mono); color: var(--muted); margin: 0; }
+.keys kbd { font: inherit; border: 1px solid var(--group-stroke); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+
+/* svg diagram */
+.g-group rect { fill: var(--group); stroke: var(--group-stroke); stroke-dasharray: 4 4; }
+.g-group text { fill: var(--muted); font: 600 10.5px var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; }
+.edge path.base { fill: none; stroke: var(--line); stroke-width: 1.5; transition: stroke .3s, opacity .3s; }
+.edge.dashed path.base { stroke-dasharray: 5 4; }
+.edge .head { fill: var(--line); transition: fill .3s; }
+.edge .elabel { fill: var(--muted); font: 11px var(--font-mono); }
+.edge.visited path.base { stroke: var(--signal-soft); stroke-width: 2; }
+.edge.visited .head { fill: var(--signal-soft); }
+.edge.active path.base { stroke: var(--signal-soft); }
+.trail { fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: round; }
+.trail.reply { stroke-dasharray: 6 5; }
+.node .shape { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1.4; transition: fill .3s, stroke .3s, opacity .3s; }
+.node.external .shape { stroke-dasharray: 5 4; }
+.node .deco { fill: none; stroke: var(--node-stroke); stroke-width: 1.2; transition: stroke .3s; }
+.node .dots { fill: var(--node-stroke); }
+.node .label { fill: var(--ink); font: 600 13.5px var(--font-ui); }
+.node .sub { fill: var(--muted); font: 11px var(--font-mono); }
+.node { transition: opacity .35s; }
+.node.dim { opacity: 0.42; }
+.node.on .shape { fill: var(--signal-fill); stroke: var(--signal); stroke-width: 2; }
+.node.on .deco { stroke: var(--signal); }
+.node.on .dots { fill: var(--signal); }
+.node.hit .shape { animation: hit .6s ease-out; }
+@keyframes hit { 0% { stroke-width: 2; } 35% { stroke-width: 6; } 100% { stroke-width: 2; } }
+.token .halo { fill: var(--signal); opacity: 0.22; }
+.token .core { fill: var(--signal); stroke: var(--surface); stroke-width: 2; }
+.pill rect { fill: var(--signal); }
+.pill text { fill: var(--on-signal); font: 500 11px var(--font-mono); }
+.pill.rest rect { fill: var(--surface); stroke: var(--signal); stroke-width: 1.2; }
+.pill.rest text { fill: var(--signal); }
+.lifeline { stroke: var(--group-stroke); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.msg path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.msg.reply path { stroke-dasharray: 6 5; }
+.msg .head { fill: var(--line); }
+.msg text { fill: var(--muted); font: 11.5px var(--font-mono); }
+.msg.past path { stroke: var(--node-stroke); }
+.msg.past .head { fill: var(--node-stroke); }
+.msg.now path { stroke: var(--signal); stroke-width: 2.4; }
+.msg.now .head { fill: var(--signal); }
+.msg.now text { fill: var(--signal); font-weight: 500; }
+.msg.future { display: none; }
+.msg .rowmark { fill: var(--signal); opacity: 0; }
+.msg.now .rowmark { opacity: 0.07; }
+@media (prefers-reduced-motion: reduce) { .node, .shape, path.base { transition: none !important; } .node.hit .shape { animation: none; } }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/elkjs/0.9.3/elk.bundled.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<div class="app">
+  <header class="top">
+    <div class="eyebrow" id="eyebrow">Animated diagram</div>
+    <h1 id="title"></h1>
+    <p class="summary" id="summary"></p>
+  </header>
+  <div class="workspace">
+    <div class="stagecol">
+      <section class="stage" id="stage" aria-label="Diagram"><div class="loading">Laying out diagram…</div></section>
+      <nav class="transport" aria-label="Playback">
+        <div class="btns">
+          <button class="btn" id="prev" aria-label="Previous step" title="Previous step (←)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3 5 8l5.5 5V3z"/></svg></button>
+          <button class="btn primary" id="play" aria-label="Play all steps" title="Play / pause (Space)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11L13 8z"/></svg><span>Play</span></button>
+          <button class="btn" id="next" aria-label="Next step" title="Next step (→)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3 11 8l-5.5 5V3z"/></svg></button>
+          <button class="btn" id="replay" aria-label="Replay this step" title="Replay step (R)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5v3h3" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="speed" role="group" aria-label="Speed">
+          <button data-speed="0.5" aria-pressed="false">0.5×</button>
+          <button data-speed="1" aria-pressed="true">1×</button>
+          <button data-speed="2" aria-pressed="false">2×</button>
+        </div>
+        <div class="ticks" id="ticks"></div>
+        <span class="counter" id="counter"></span>
+      </nav>
+    </div>
+    <aside class="panel" aria-live="polite">
+      <div>
+        <div class="stepnum" id="stepnum"></div>
+        <h2 id="steptitle"></h2>
+      </div>
+      <p class="caption" id="caption"></p>
+      <div class="box code" id="codebox" hidden>
+        <div class="boxhead"><span class="file" id="codefile"></span><span id="codelang"></span></div>
+        <pre id="code"></pre>
+      </div>
+      <div class="box data" id="databox" hidden>
+        <div class="boxhead"><span class="file" id="datalabel"></span><span>payload</span></div>
+        <pre id="data"></pre>
+      </div>
+      <ol class="steplist" id="steplist"></ol>
+      <p class="keys"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play · <kbd>R</kbd> replay</p>
+    </aside>
+  </div>
+</div>
+
+<script id="scene-data" type="application/json">__SCENE_JSON__</script>
+<script>
+/*__PARSER__*/
+</script>
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var S, L, svg, layers = {}, current = 0, runId = 0, playing = false, speed = 1, dwellTimer = null;
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function inline(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>"); }
+  var ctx = document.createElement("canvas").getContext("2d");
+  function tw(text, font) { ctx.font = font; return ctx.measureText(text).width; }
+  var F_LABEL = "600 13.5px 'IBM Plex Sans', system-ui, sans-serif", F_SUB = "11px 'IBM Plex Mono', monospace", F_PILL = "500 11px 'IBM Plex Mono', monospace", F_MSG = "11.5px 'IBM Plex Mono', monospace";
+
+  // ---------- node geometry ----------
+  function nodeSize(n) {
+    var extra = n.kind === "actor" ? 22 : n.kind === "queue" ? 18 : n.kind === "data" ? 10 : 0;
+    var w = Math.max(tw(n.label, F_LABEL), n.sub ? tw(n.sub, F_SUB) : 0) + 32 + extra;
+    var h = n.sub ? 52 : 40;
+    if (n.kind === "store") h += 12;
+    if (n.kind === "client") h += 10;
+    return { w: Math.max(110, Math.ceil(w)), h: h };
+  }
+  function drawNode(n, b, parent) {
+    var g = el("g", { "class": "node " + n.kind, "data-id": n.id }, parent);
+    var x = b.x, y = b.y, w = b.w, h = b.h, top = 0, padL = 0;
+    if (n.kind === "store") {
+      var ry = 7;
+      el("path", { "class": "shape", d: "M" + x + "," + (y + ry) + " a" + w / 2 + "," + ry + " 0 0 1 " + w + ",0 v" + (h - 2 * ry) + " a" + w / 2 + "," + ry + " 0 0 1 " + -w + ",0 z" }, g);
+      el("path", { "class": "deco", d: "M" + x + "," + (y + ry) + " a" + w / 2 + "," + ry + " 0 0 0 " + w + ",0" }, g);
+      top = 2 * ry - 2;
+    } else if (n.kind === "state" || n.kind === "actor") {
+      el("rect", { "class": "shape", x: x, y: y, width: w, height: h, rx: h / 2 }, g);
+      if (n.kind === "actor") {
+        var cx = x + 20, cy = y + h / 2;
+        el("circle", { "class": "deco", cx: cx, cy: cy - 5, r: 4 }, g);
+        el("path", { "class": "deco", d: "M" + (cx - 7) + "," + (cy + 9) + " a7,7 0 0 1 14,0" }, g);
+        padL = 22;
+      }
+    } else if (n.kind === "data") {
+      var f = 12;
+      el("path", { "class": "shape", d: "M" + x + "," + y + " h" + (w - f) + " l" + f + "," + f + " v" + (h - f) + " h" + -w + " z" }, g);
+      el("path", { "class": "deco", d: "M" + (x + w - f) + "," + y + " v" + f + " h" + f }, g);
+    } else {
+      el("rect", { "class": "shape", x: x, y: y, width: w, height: h, rx: 8 }, g);
+      if (n.kind === "client") {
+        for (var i = 0; i < 3; i++) el("circle", { "class": "dots", cx: x + 11 + i * 8, cy: y + 9, r: 2.2 }, g);
+        el("path", { "class": "deco", d: "M" + x + "," + (y + 18) + " h" + w }, g);
+        top = 18;
+      }
+      if (n.kind === "queue") {
+        for (var j = 0; j < 3; j++) el("path", { "class": "deco", d: "M" + (x + w - 8 - j * 5) + "," + (y + 9) + " v" + (h - 18) }, g);
+      }
+    }
+    var cxText = x + padL + (w - padL - (n.kind === "queue" ? 18 : 0)) / 2, midY = y + top + (h - top) / 2;
+    var lab = el("text", { "class": "label", x: cxText, y: n.sub ? midY - 3 : midY + 4.5, "text-anchor": "middle" }, g);
+    lab.textContent = n.label;
+    if (n.sub) { var s = el("text", { "class": "sub", x: cxText, y: midY + 13, "text-anchor": "middle" }, g); s.textContent = n.sub; }
+    return g;
+  }
+
+  function roundedPath(pts, r) {
+    var d = "M" + pts[0].x + "," + pts[0].y;
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p = pts[i], a = pts[i - 1], b = pts[i + 1];
+      var d1 = Math.hypot(p.x - a.x, p.y - a.y), d2 = Math.hypot(b.x - p.x, b.y - p.y), rr = Math.min(r, d1 / 2, d2 / 2);
+      var p1 = { x: p.x + (a.x - p.x) / d1 * rr, y: p.y + (a.y - p.y) / d1 * rr }, p2 = { x: p.x + (b.x - p.x) / d2 * rr, y: p.y + (b.y - p.y) / d2 * rr };
+      d += " L" + p1.x + "," + p1.y + " Q" + p.x + "," + p.y + " " + p2.x + "," + p2.y;
+    }
+    var last = pts[pts.length - 1];
+    return d + " L" + last.x + "," + last.y;
+  }
+  function arrowHead(tip, from, cls, parent) {
+    var ang = Math.atan2(tip.y - from.y, tip.x - from.x), s = 8;
+    var p = function (a, r) { return (tip.x + Math.cos(a) * r) + "," + (tip.y + Math.sin(a) * r); };
+    return el("path", { "class": cls || "head", d: "M" + tip.x + "," + tip.y + " L" + p(ang + Math.PI - 0.42, s) + " L" + p(ang + Math.PI + 0.42, s) + " z" }, parent);
+  }
+
+  // ---------- graph layout (ELK) ----------
+  function layoutGraph() {
+    var sizes = {};
+    S.nodes.forEach(function (n) { sizes[n.id] = nodeSize(n); });
+    var leaf = function (n) { return { id: n.id, width: sizes[n.id].w, height: sizes[n.id].h }; };
+    var children = [];
+    S.groups.forEach(function (g) {
+      children.push({ id: "group:" + g.id, layoutOptions: { "elk.padding": "[top=34,left=16,bottom=16,right=16]" },
+        children: g.members.map(function (id) { return leaf(S.nodes.find(function (n) { return n.id === id; })); }) });
+    });
+    S.nodes.forEach(function (n) { if (!S.inGroup[n.id]) children.push(leaf(n)); });
+    var edges = S.edges.map(function (e, i) {
+      return { id: "e" + i, sources: [e.from], targets: [e.to],
+        labels: e.label ? [{ text: e.label, width: Math.ceil(tw(e.label, F_SUB)) + 8, height: 16 }] : [] };
+    });
+    var graph = { id: "root", children: children, edges: edges, layoutOptions: {
+      "elk.algorithm": "layered", "elk.direction": S.direction, "elk.edgeRouting": "ORTHOGONAL",
+      "elk.hierarchyHandling": "INCLUDE_CHILDREN", "elk.layered.spacing.nodeNodeBetweenLayers": "64",
+      "elk.spacing.nodeNode": "34", "elk.layered.spacing.edgeNodeBetweenLayers": "22", "elk.spacing.edgeEdge": "14",
+      "elk.spacing.edgeLabel": "4", "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX", "elk.padding": "[top=8,left=8,bottom=8,right=8]"
+    } };
+    return new ELK().layout(graph).then(function (res) {
+      var abs = {}, boxes = {}, groups = [];
+      (function walk(node, ox, oy) {
+        abs[node.id] = { x: ox, y: oy };
+        (node.children || []).forEach(function (c) {
+          var x = ox + c.x, y = oy + c.y;
+          if (c.id.indexOf("group:") === 0) groups.push({ id: c.id.slice(6), x: x, y: y, w: c.width, h: c.height });
+          else boxes[c.id] = { x: x, y: y, w: c.width, h: c.height };
+          walk(c, x, y);
+        });
+      })(res, 0, 0);
+      var paths = res.edges.map(function (e) {
+        var off = abs[e.container || "root"] || { x: 0, y: 0 }, sec = e.sections[0];
+        var pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]).map(function (p) { return { x: p.x + off.x, y: p.y + off.y }; });
+        var lab = e.labels && e.labels[0] ? { x: e.labels[0].x + off.x, y: e.labels[0].y + off.y, w: e.labels[0].width } : null;
+        return { pts: pts, label: lab };
+      });
+      return { boxes: boxes, groups: groups, paths: paths, w: res.width, h: res.height };
+    });
+  }
+
+  function renderGraph() {
+    var gl = layers.groups = el("g", {}, svg);
+    L.groups.forEach(function (g) {
+      var meta = S.groups.find(function (x) { return x.id === g.id; });
+      var gg = el("g", { "class": "g-group" }, gl);
+      el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12 }, gg);
+      var t = el("text", { x: g.x + 14, y: g.y + 21 }, gg); t.textContent = meta.label;
+    });
+    var eg = layers.edges = el("g", {}, svg);
+    L.edgeEls = S.edges.map(function (e, i) {
+      var p = L.paths[i], g = el("g", { "class": "edge" + (e.dashed ? " dashed" : "") }, eg);
+      var path = el("path", { "class": "base", d: roundedPath(p.pts, 10) }, g);
+      if (e.directed) arrowHead(p.pts[p.pts.length - 1], p.pts[p.pts.length - 2], "head", g);
+      if (p.label) { var t = el("text", { "class": "elabel", x: p.label.x + 4, y: p.label.y + 12 }, g); t.textContent = e.label; }
+      return { g: g, path: path };
+    });
+    var ng = layers.nodes = el("g", {}, svg);
+    L.nodeEls = {};
+    S.nodes.forEach(function (n) { L.nodeEls[n.id] = drawNode(n, L.boxes[n.id], ng); });
+    layers.fx = el("g", {}, svg);
+  }
+
+  // ---------- sequence layout ----------
+  function layoutSequence() {
+    var sizes = S.nodes.map(nodeSize), idx = {};
+    S.nodes.forEach(function (n, i) { idx[n.id] = i; });
+    var msgs = [];
+    S.steps.forEach(function (s, si) { s.flows.forEach(function (f, fi) { msgs.push({ step: si, flow: fi, f: f }); }); });
+    var gap = 170;
+    msgs.forEach(function (m) {
+      var span = Math.abs(idx[m.f.to] - idx[m.f.from]) || 1;
+      gap = Math.max(gap, (tw(m.f.label, F_MSG) + 40) / span);
+    });
+    var colW = Math.max.apply(null, sizes.map(function (s) { return s.w; }));
+    var step = Math.max(colW + 24, gap), headH = Math.max.apply(null, sizes.map(function (s) { return s.h; }));
+    var xs = S.nodes.map(function (n, i) { return colW / 2 + i * step; });
+    var y = headH + 34;
+    msgs.forEach(function (m) {
+      var self = m.f.from === m.f.to;
+      m.y = y + 14; m.self = self; m.x1 = xs[idx[m.f.from]]; m.x2 = xs[idx[m.f.to]];
+      y += self ? 62 : 48;
+    });
+    return { sizes: sizes, xs: xs, colW: colW, headH: headH, msgs: msgs, w: xs[xs.length - 1] + colW / 2, h: y + 16 };
+  }
+
+  function msgPathPts(m) {
+    if (m.self) return [{ x: m.x1, y: m.y - 6 }, { x: m.x1 + 46, y: m.y - 6 }, { x: m.x1 + 46, y: m.y + 18 }, { x: m.x1 + 3, y: m.y + 18 }];
+    var dir = m.x2 > m.x1 ? 1 : -1;
+    return [{ x: m.x1, y: m.y }, { x: m.x2 - dir * 3, y: m.y }];
+  }
+
+  function renderSequence() {
+    var lg = el("g", {}, svg);
+    L.xs.forEach(function (x) { el("path", { "class": "lifeline", d: "M" + x + "," + L.headH + " V" + L.h }, lg); });
+    var mg = layers.msgs = el("g", {}, svg);
+    L.msgs.forEach(function (m) {
+      var g = el("g", { "class": "msg future" + (m.f.reply ? " reply" : "") }, mg);
+      var x0 = Math.min(m.x1, m.x2) - 8, wRow = m.self ? 70 : Math.abs(m.x2 - m.x1) + 16;
+      el("rect", { "class": "rowmark", x: x0, y: m.y - 22, width: wRow, height: m.self ? 50 : 32, rx: 6 }, g);
+      var pts = msgPathPts(m);
+      m.pathEl = el("path", { d: roundedPath(pts, 6) }, g);
+      m.headEl = arrowHead(pts[pts.length - 1], pts[pts.length - 2], "head", g);
+      var t = el("text", { x: m.self ? m.x1 + 54 : (m.x1 + m.x2) / 2, y: m.self ? m.y + 10 : m.y - 7, "text-anchor": m.self ? "start" : "middle" }, g);
+      t.textContent = m.f.label;
+      m.g = g;
+    });
+    var ng = layers.nodes = el("g", {}, svg);
+    L.nodeEls = {};
+    S.nodes.forEach(function (n, i) {
+      var s = L.sizes[i];
+      L.nodeEls[n.id] = drawNode(n, { x: L.xs[i] - s.w / 2, y: L.headH - s.h, w: s.w, h: s.h }, ng);
+    });
+    layers.fx = el("g", {}, svg);
+  }
+
+  // ---------- step state ----------
+  function involved(step) {
+    var set = {};
+    step.focus.forEach(function (id) { set[id] = 1; });
+    step.flows.forEach(function (f) { set[f.from] = 1; set[f.to] = 1; });
+    return set;
+  }
+  function applyStatic(i) {
+    var step = S.steps[i], inv = involved(step), any = Object.keys(inv).length > 0;
+    S.nodes.forEach(function (n) {
+      var e = L.nodeEls[n.id];
+      e.classList.toggle("on", !!inv[n.id]);
+      e.classList.toggle("dim", any && !inv[n.id]);
+      e.classList.remove("hit");
+    });
+    while (layers.fx.firstChild) layers.fx.removeChild(layers.fx.firstChild);
+    if (S.layout === "graph") {
+      var visited = {}, active = {};
+      S.steps.forEach(function (s, si) { if (si < i) s.flows.forEach(function (f) { visited[f.edge] = 1; }); });
+      step.flows.forEach(function (f) { active[f.edge] = 1; });
+      L.edgeEls.forEach(function (e, k) { e.g.classList.toggle("visited", !!visited[k] && !active[k]); e.g.classList.toggle("active", !!active[k]); });
+    } else {
+      L.msgs.forEach(function (m) {
+        m.g.classList.remove("past", "now", "future");
+        m.g.classList.add(m.step < i ? "past" : m.step === i ? "now" : "future");
+      });
+    }
+    renderPanel(i);
+  }
+
+  function pointsAlong(pathEl, reverse) {
+    var len = pathEl.getTotalLength();
+    return { len: len, at: function (t) { return pathEl.getPointAtLength(reverse ? len * (1 - t) : len * t); } };
+  }
+  function makePill(text, parent, rest) {
+    var g = el("g", { "class": "pill" + (rest ? " rest" : "") }, parent), w = Math.ceil(tw(text, F_PILL)) + 14;
+    el("rect", { x: -w / 2, y: -10, width: w, height: 20, rx: 10 }, g);
+    var t = el("text", { x: 0, y: 4, "text-anchor": "middle" }, g); t.textContent = text;
+    return g;
+  }
+  function trailDash(trail, len, t, reverse) {
+    if (reverse) trail.setAttribute("stroke-dasharray", "0 " + len * (1 - t) + " " + len * t + " " + len);
+    else trail.setAttribute("stroke-dasharray", len * t + " " + len);
+  }
+
+  function flowGeometry(i, k) {
+    var f = S.steps[i].flows[k];
+    if (S.layout === "graph") return { f: f, path: L.edgeEls[f.edge].path, reverse: f.reverse };
+    var m = L.msgs.find(function (x) { return x.step === i && x.flow === k; });
+    return { f: f, path: m.pathEl, reverse: false, msg: m };
+  }
+
+  function restPill(geo, k, done) {
+    if (S.layout !== "graph" || !geo.f.label) return;
+    var pa = pointsAlong(geo.path, geo.reverse), mid = pa.at(0.5), key = geo.f.edge;
+    done[key] = (done[key] || 0) + 1;
+    var p = makePill(geo.f.label, layers.fx, true);
+    p.setAttribute("transform", "translate(" + mid.x + "," + (mid.y - 14 - (done[key] - 1) * 24) + ")");
+  }
+
+  function finishFlow(geo) {
+    if (S.layout === "graph") {
+      var tr = el("path", { "class": "trail" + (geo.f.reply ? " reply" : ""), d: geo.path.getAttribute("d") }, layers.fx);
+      layers.fx.insertBefore(tr, layers.fx.firstChild);
+    } else {
+      geo.msg.headEl.style.opacity = 1;
+      geo.msg.pathEl.removeAttribute("stroke-dasharray");
+    }
+  }
+
+  function animateFlow(i, k, my, done) {
+    var geo = flowGeometry(i, k), pa = pointsAlong(geo.path, geo.reverse);
+    var dur = Math.min(1900, Math.max(750, 500 + pa.len * 1.6)) / speed;
+    var trail = null;
+    if (S.layout === "graph") { trail = el("path", { "class": "trail", d: geo.path.getAttribute("d") }, layers.fx); }
+    else { trail = geo.msg.pathEl; geo.msg.headEl.style.opacity = 0; }
+    var tok = el("g", { "class": "token" }, layers.fx);
+    el("circle", { "class": "halo", r: 11 }, tok); el("circle", { "class": "core", r: 5.5 }, tok);
+    var pill = (S.layout === "graph" && geo.f.label) ? makePill(geo.f.label, layers.fx) : null;
+    var t0 = null;
+    return new Promise(function (resolve) {
+      function frame(ts) {
+        if (my !== runId) { tok.remove(); if (pill) pill.remove(); resolve(false); return; }
+        if (t0 == null) t0 = ts;
+        var t = Math.min(1, (ts - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        var p = pa.at(e);
+        tok.setAttribute("transform", "translate(" + p.x + "," + p.y + ")");
+        if (pill) pill.setAttribute("transform", "translate(" + p.x + "," + (p.y - 22) + ")");
+        trailDash(trail, pa.len, e, geo.reverse);
+        if (t < 1) { requestAnimationFrame(frame); return; }
+        tok.remove(); if (pill) pill.remove();
+        if (S.layout === "graph") trail.remove();
+        finishFlow(geo); restPill(geo, k, done);
+        var target = L.nodeEls[geo.f.to];
+        target.classList.remove("hit"); void target.getBBox(); target.classList.add("hit");
+        resolve(true);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function enterStep(i, animate) {
+    clearTimeout(dwellTimer);
+    current = i;
+    var my = ++runId;
+    applyStatic(i);
+    var step = S.steps[i], done = {};
+    if (!animate || reduced || !step.flows.length) {
+      step.flows.forEach(function (f, k) { var g = flowGeometry(i, k); finishFlow(g); restPill(g, k, done); });
+      return Promise.resolve(true).then(function () { return afterStep(my); });
+    }
+    var run;
+    if (step.parallel) run = Promise.all(step.flows.map(function (f, k) { return animateFlow(i, k, my, done); }));
+    else run = step.flows.reduce(function (p, f, k) {
+      return p.then(function () { if (my !== runId) return; return animateFlow(i, k, my, done).then(function () { return wait(140 / speed); }); });
+    }, Promise.resolve());
+    return run.then(function () { return afterStep(my); });
+  }
+
+  function afterStep(my) {
+    if (my !== runId || !playing) return;
+    if (current >= S.steps.length - 1) { setPlaying(false); return; }
+    var cap = S.steps[current].caption.length;
+    dwellTimer = setTimeout(function () { if (playing && my === runId) enterStep(current + 1, true); }, Math.min(6500, 1300 + cap * 30) / speed);
+  }
+
+  // ---------- panel ----------
+  function splitLines(html) {
+    var out = [], cur = "", stack = [], re = /(<span[^>]*>)|(<\/span>)|(\n)|([^<\n]+)/g, m;
+    while ((m = re.exec(html))) {
+      if (m[1]) { stack.push(m[1]); cur += m[1]; }
+      else if (m[2]) { stack.pop(); cur += m[2]; }
+      else if (m[3]) { cur += Array(stack.length + 1).join("</span>"); out.push(cur); cur = stack.join(""); }
+      else cur += m[0];
+    }
+    out.push(cur);
+    return out;
+  }
+  function hlSet(list) {
+    var set = {};
+    list.forEach(function (h) {
+      var m = String(h).match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      if (!m) return;
+      for (var n = +m[1]; n <= +(m[2] || m[1]); n++) set[n] = 1;
+    });
+    return set;
+  }
+  function jsonHtml(v) {
+    var s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+    if (typeof v === "string") return esc(s);
+    return esc(s).replace(/(&quot;|")((?:\\.|[^"\\])*)"(\s*:)?|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false|null)\b/g, function (all, q, str, colon, num, lit) {
+      if (str !== undefined) return colon ? '<span class="j-key">"' + str + '"</span>' + colon : '<span class="j-str">"' + str + '"</span>';
+      if (num !== undefined) return '<span class="j-num">' + num + "</span>";
+      return '<span class="j-lit">' + lit + "</span>";
+    });
+  }
+  function renderPanel(i) {
+    var s = S.steps[i], n = S.steps.length;
+    $("stepnum").textContent = "Step " + (i + 1) + " of " + n;
+    $("steptitle").textContent = s.title || ("Step " + (i + 1));
+    $("caption").innerHTML = inline(s.caption);
+    $("counter").textContent = (i + 1) + " / " + n;
+    if (s.code) {
+      $("codebox").hidden = false;
+      $("codefile").textContent = s.code.file ? s.code.file + (s.code.line > 1 ? ":" + s.code.line : "") : "snippet";
+      $("codelang").textContent = s.code.lang;
+      var html;
+      try {
+        html = window.hljs && s.code.lang && hljs.getLanguage(s.code.lang) ? hljs.highlight(s.code.src, { language: s.code.lang, ignoreIllegals: true }).value : esc(s.code.src);
+      } catch (e) { html = esc(s.code.src); }
+      var hs = hlSet(s.code.highlight);
+      $("code").innerHTML = splitLines(html).map(function (ln, j) {
+        var no = s.code.line + j;
+        return '<div class="cl' + (hs[no] ? " hl" : "") + '"><span class="no">' + no + "</span><span>" + (ln || " ") + "</span></div>";
+      }).join("");
+    } else $("codebox").hidden = true;
+    if (s.data !== null) {
+      $("databox").hidden = false;
+      $("datalabel").textContent = s.dataLabel;
+      $("data").innerHTML = jsonHtml(s.data);
+    } else $("databox").hidden = true;
+    Array.prototype.forEach.call($("ticks").children, function (t, k) { t.className = "tick" + (k < i ? " done" : k === i ? " now" : ""); t.setAttribute("aria-current", k === i ? "step" : "false"); });
+    Array.prototype.forEach.call($("steplist").children, function (li, k) { li.className = k === i ? "now" : ""; });
+    $("prev").disabled = i === 0;
+    $("next").disabled = i === n - 1;
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    var b = $("play");
+    b.querySelector("span").textContent = on ? "Pause" : "Play";
+    b.querySelector("svg").innerHTML = on ? '<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/>' : '<path d="M4 2.5v11L13 8z"/>';
+    b.setAttribute("aria-label", on ? "Pause" : "Play all steps");
+    if (!on) clearTimeout(dwellTimer);
+  }
+  function go(i) { if (i < 0 || i >= S.steps.length) return; enterStep(i, true); }
+
+  function buildChrome() {
+    document.title = S.title;
+    $("title").textContent = S.title;
+    $("summary").innerHTML = inline(S.summary);
+    $("summary").hidden = !S.summary;
+    $("eyebrow").textContent = (S.layout === "sequence" ? "Sequence" : "Flow") + " · " + S.steps.length + " steps";
+    S.steps.forEach(function (s, k) {
+      var t = document.createElement("button");
+      t.className = "tick"; t.title = (k + 1) + ". " + (s.title || s.caption);
+      t.setAttribute("aria-label", "Go to step " + (k + 1));
+      t.onclick = function () { setPlaying(false); go(k); };
+      $("ticks").appendChild(t);
+      var li = document.createElement("li"), b = document.createElement("button");
+      b.innerHTML = '<span class="n">' + String(k + 1).padStart(2, "0") + "</span><span>" + inline(s.title || s.caption) + "</span>";
+      b.onclick = function () { setPlaying(false); go(k); };
+      li.appendChild(b); $("steplist").appendChild(li);
+    });
+    $("prev").onclick = function () { setPlaying(false); go(current - 1); };
+    $("next").onclick = function () { setPlaying(false); go(current + 1); };
+    $("replay").onclick = function () { go(current); };
+    $("play").onclick = togglePlay;
+    Array.prototype.forEach.call(document.querySelectorAll(".speed button"), function (b) {
+      b.onclick = function () {
+        speed = +b.dataset.speed;
+        Array.prototype.forEach.call(document.querySelectorAll(".speed button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      };
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.target.closest && e.target.closest("input, textarea, select")) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); setPlaying(false); go(current + 1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); setPlaying(false); go(current - 1); }
+      else if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); togglePlay(); }
+      else if (e.key === "r" || e.key === "R") go(current);
+    });
+  }
+  function togglePlay() {
+    if (playing) { setPlaying(false); return; }
+    setPlaying(true);
+    go(current >= S.steps.length - 1 ? 0 : current + 1);
+  }
+
+  function showError(msg) {
+    var st = $("stage"); st.innerHTML = "";
+    var pre = document.createElement("pre"); pre.className = "error"; pre.textContent = msg; st.appendChild(pre);
+  }
+
+  function boot() {
+    try { S = window.parseScene(JSON.parse($("scene-data").textContent)); }
+    catch (e) { showError(String(e.message || e)); return; }
+    buildChrome();
+    var fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, wait(1500)]) : Promise.resolve();
+    fontsReady.then(function () {
+      if (S.layout === "graph" && !window.ELK) throw new Error("The layout engine (elkjs) did not load. Check the network and reload.");
+      return S.layout === "graph" ? layoutGraph() : layoutSequence();
+    }).then(function (layout) {
+      L = layout;
+      var pad = 28, st = $("stage");
+      st.innerHTML = "";
+      svg = el("svg", { viewBox: (-pad) + " " + (-pad) + " " + (L.w + 2 * pad) + " " + (L.h + 2 * pad), role: "img", "aria-label": S.title }, st);
+      svg.style.maxWidth = Math.max(L.w + 2 * pad, 420) * 1.25 + "px";
+      svg.style.minWidth = Math.min(L.w + 2 * pad, 560) + "px";
+      if (S.layout === "graph") renderGraph(); else renderSequence();
+      enterStep(0, true);
+    }).catch(function (e) { showError(String(e.message || e)); });
+  }
+  boot();
+})();
+</script>

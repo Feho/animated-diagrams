@@ -1,0 +1,53 @@
+{
+  "title": "Code Placement Check",
+  "summary": "Regression scene for card placement: every code excerpt is anchored on a node whose flow leaves from the side the code used to open on. No card should cover a flow path or its label.",
+  "layout": "graph",
+  "direction": "RIGHT",
+  "diagram": [
+    "client: Client (client)",
+    "worker: Worker | worker.ts",
+    "cache: Cache | Redis (store)",
+    "api: Upstream API (external)",
+    "client -> worker",
+    "worker -> cache",
+    "worker -> api"
+  ],
+  "steps": [
+    {
+      "title": "Request arrives",
+      "caption": "The client calls the worker.",
+      "flows": ["client -> worker: GET /item/42"]
+    },
+    {
+      "title": "Read the cache",
+      "caption": "The code is anchored on the worker, and the flow to the cache leaves from its right side. The excerpt must not hide `read item:42`.",
+      "flows": ["worker -> cache: read item:42"],
+      "dataLabel": "Key",
+      "data": { "key": "item:42" },
+      "code": {
+        "file": "worker.ts", "line": 10, "lang": "typescript", "highlight": [11], "node": "worker",
+        "src": [
+          "const key = `item:${id}`;",
+          "const hit = await redis.get(key);",
+          "if (hit) return JSON.parse(hit);",
+          "const fresh = await upstream.fetchItem(id);",
+          "await redis.set(key, JSON.stringify(fresh), \"EX\", 60);",
+          "return fresh;"
+        ]
+      }
+    },
+    {
+      "title": "Miss: call upstream",
+      "caption": "Same anchor, a different outgoing edge. The payload card must not sit under the code either.",
+      "flows": ["worker -> api: fetchItem(42)", "api --> worker: item"],
+      "dataLabel": "Request",
+      "data": { "id": 42 },
+      "code": {
+        "file": "worker.ts", "line": 13, "lang": "typescript", "highlight": [13], "node": "worker",
+        "src": [
+          "const fresh = await upstream.fetchItem(id);"
+        ]
+      }
+    }
+  ]
+}

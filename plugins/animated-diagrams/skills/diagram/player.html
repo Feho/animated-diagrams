@@ -255,7 +255,7 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var ctx = document.createElement("canvas").getContext("2d");
   function tw(text, font) { ctx.font = font; return ctx.measureText(text).width; }
-  var F_LABEL = "600 13.5px 'IBM Plex Sans', system-ui, sans-serif", F_SUB = "11px 'IBM Plex Mono', monospace", F_MSG = "11.5px 'IBM Plex Mono', monospace";
+  var F_LABEL = "600 13.5px 'IBM Plex Sans', system-ui, sans-serif", F_SUB = "11px 'IBM Plex Mono', monospace", F_MSG = "11.5px 'IBM Plex Mono', monospace", F_PILL = "500 11px 'IBM Plex Mono', monospace";
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   // ---------- nodes ----------
@@ -503,21 +503,65 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-
     var ms = G.msgs.filter(function (m) { return m.step <= si; });
     return ms.length ? ms[ms.length - 1].y : G.headH + 30;
   }
+  // Graph cards go on the side of their node that hides the least of the step:
+  // its flow paths and parked flow labels first, then other boxes, then leaving the diagram.
+  function overlap(a, b) {
+    var w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+  function stepObstacles(si) {
+    var out = [];
+    S.steps[si].flows.forEach(function (f, k) {
+      var pts = G.paths[f.edge].pts;
+      for (var j = 1; j < pts.length; j++) {
+        var a = pts[j - 1], b = pts[j];
+        out.push({ x: Math.min(a.x, b.x) - 6, y: Math.min(a.y, b.y) - 6, w: Math.abs(b.x - a.x) + 12, h: Math.abs(b.y - a.y) + 12, k: 10 });
+      }
+      if (f.label) {
+        // where animateFlow parks the pill
+        var mid = ptAt(flowGeo(si, k), 0.5), pw = tw(f.label, F_PILL) + 20;
+        out.push({ x: mid.x - pw / 2, y: mid.y - 30, w: pw, h: 20, k: 10 });
+      }
+    });
+    S.nodes.forEach(function (n) { out.push(Object.assign({ k: 3 }, G.boxes[n.id])); });
+    return out;
+  }
+  function sidePos(b, side, w, h, gap) {
+    var c = center(b);
+    if (side === "right") return { x: b.x + b.w + gap, y: c.y - h / 2, from: { x: b.x + b.w, y: c.y }, to: { x: b.x + b.w + gap, y: c.y }, origin: "0% 50%" };
+    if (side === "left") return { x: b.x - gap - w, y: c.y - h / 2, from: { x: b.x, y: c.y }, to: { x: b.x - gap, y: c.y }, origin: "100% 50%" };
+    if (side === "below") return { x: c.x - w / 2, y: b.y + b.h + gap, from: { x: c.x, y: b.y + b.h }, to: { x: c.x, y: b.y + b.h + gap }, origin: "50% 0%" };
+    return { x: c.x - w / 2, y: b.y - gap - h, from: { x: c.x, y: b.y }, to: { x: c.x, y: b.y - gap }, origin: "50% 100%" };
+  }
+  function bestSide(b, sides, w, h, gap, obstacles) {
+    var best = null, bounds = { x: 0, y: 0, w: G.w, h: G.h };
+    sides.forEach(function (side, i) {
+      var p = sidePos(b, side, w, h, gap), r = { x: p.x, y: p.y, w: w, h: h }, score = i; // ties keep the earlier side
+      obstacles.forEach(function (o) { score += o.k * overlap(r, o); });
+      score += 0.2 * (w * h - overlap(r, bounds));
+      if (!best || score < best.score) best = Object.assign(p, { side: side, right: side === "right", score: score });
+    });
+    return best;
+  }
   function placeCode(nodeId, si, w, h) {
     var b = G.boxes[nodeId], c = center(b), right = c.x < G.w * 0.62;
     if (S.layout === "sequence") {
-      var y = rowY(si);
-      return { x: right ? c.x + 28 : c.x - 28 - w, y: Math.max(G.headH + 10, y - h / 2), right: right, from: { x: c.x, y: Math.max(G.headH + 10, y) } };
+      var y = rowY(si), cy = Math.max(G.headH + 10, y - h / 2);
+      return { x: right ? c.x + 28 : c.x - 28 - w, y: cy, right: right, from: { x: c.x, y: Math.max(G.headH + 10, y) },
+        to: { x: right ? c.x + 28 : c.x - 28, y: cy + h / 2 }, origin: right ? "0% 50%" : "100% 50%" };
     }
-    return { x: right ? b.x + b.w + 40 : b.x - 40 - w, y: c.y - h / 2, right: right, from: { x: right ? b.x + b.w : b.x, y: c.y } };
+    var sides = right ? ["right", "left", "below", "above"] : ["left", "right", "below", "above"];
+    return bestSide(b, sides, w, h, 40, stepObstacles(si));
   }
-  function placeData(nodeId, si, w, h, codeRight) {
+  function placeData(nodeId, si, w, h, code) {
     var b = G.boxes[nodeId], c = center(b);
     if (S.layout === "sequence") {
-      var right = codeRight === undefined ? c.x < G.w * 0.62 : !codeRight, y = rowY(si);
+      var right = code ? !code.pos.right : c.x < G.w * 0.62, y = rowY(si);
       return { x: right ? c.x + 20 : c.x - 20 - w, y: y + 14 };
     }
-    return { x: c.x - w / 2, y: b.y - h - 18 };
+    var obstacles = stepObstacles(si);
+    if (code) obstacles.push({ x: code.pos.x, y: code.pos.y, w: code.w, h: code.h, k: 10 });
+    return bestSide(b, ["above", "below", "right", "left"], w, h, 18, obstacles);
   }
   function boxOf(pos, sz) { return pos ? { x: pos.x, y: pos.y, w: sz.w, h: sz.h } : null; }
 
@@ -647,14 +691,14 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-
         c.code = cc;
         cc.node = anchor || (invIds[0] || S.nodes[0].id);
         cc.pos = placeCode(cc.node, i, cc.w, cc.h);
-        c.conn = el("path", { "class": "connector", d: "M" + cc.pos.from.x + "," + cc.pos.from.y + " L" + (cc.pos.right ? cc.pos.x : cc.pos.x + cc.w) + "," + (cc.pos.y + cc.h / 2) }, layer.trails);
+        c.conn = el("path", { "class": "connector", d: "M" + cc.pos.from.x + "," + cc.pos.from.y + " L" + cc.pos.to.x + "," + cc.pos.to.y }, layer.trails);
         gsap.set(c.conn, { autoAlpha: 0 });
-        gsap.set(cc.el, { autoAlpha: 0, x: cc.pos.x, y: cc.pos.y, transformOrigin: cc.pos.right ? "0% 50%" : "100% 50%" });
+        gsap.set(cc.el, { autoAlpha: 0, x: cc.pos.x, y: cc.pos.y, transformOrigin: cc.pos.origin });
         gsap.set(cc.bars, { scaleX: 0 });
       }
       if (c.data) {
         var d = c.data;
-        d.park = placeData(d.parkNode, i, d.w, d.h, c.code ? c.code.pos.right : undefined);
+        d.park = placeData(d.parkNode, i, d.w, d.h, c.code);
         d.morph = !!(prev && prev.data && prev.data.parkNode === d.startNode);
         d.appear = d.morph ? { x: prev.data.park.x + prev.data.w / 2 - d.w / 2, y: prev.data.park.y + prev.data.h / 2 - d.h / 2 } : null;
         gsap.set(d.el, { autoAlpha: 0 });
